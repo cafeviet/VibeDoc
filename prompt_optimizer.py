@@ -1,6 +1,6 @@
 """
-提示词优化器模块
-使用AI优化用户输入的创意描述，提升生成报告的质量
+Prompt Optimizer Module
+Uses AI to optimize user-entered creative descriptions, improving the quality of generated reports
 """
 
 import requests
@@ -12,87 +12,87 @@ from config import config
 logger = logging.getLogger(__name__)
 
 class PromptOptimizer:
-    """用户输入提示词优化器"""
-    
+    """User input prompt optimizer"""
+
     def __init__(self):
         self.api_key = config.ai_model.api_key
         self.api_url = config.ai_model.api_url
         self.model_name = config.ai_model.model_name
-        
+
     def optimize_user_input(self, user_idea: str) -> Tuple[bool, str, str]:
         """
-        优化用户输入的创意描述
-        
+        Optimize user-entered creative description
+
         Args:
-            user_idea: 用户原始输入
-            
+            user_idea: User's original input
+
         Returns:
-            Tuple[bool, str, str]: (成功状态, 优化后的描述, 优化建议)
+            Tuple[bool, str, str]: (success status, optimized description, optimization suggestions)
         """
         if not self.api_key:
-            return False, user_idea, "API密钥未配置，无法优化描述"
-        
+            return False, user_idea, "API key not configured, cannot optimize description"
+
         if not user_idea or len(user_idea.strip()) < 5:
-            return False, user_idea, "输入内容过短，无法优化"
-        
+            return False, user_idea, "Input is too short to optimize"
+
         try:
-            # 构建优化提示词
+            # Build optimization prompt
             optimization_prompt = self._build_optimization_prompt(user_idea)
-            
-            # 调用AI优化
+
+            # Call AI service for optimization
             response = self._call_ai_service(optimization_prompt)
-            
+
             if response['success']:
                 result = self._parse_optimization_result(response['data'])
                 return True, result['optimized_idea'], result['suggestions']
             else:
-                logger.error(f"AI优化失败: {response['error']}")
-                return False, user_idea, f"优化失败: {response['error']}"
-                
-        except Exception as e:
-            logger.error(f"提示词优化异常: {e}")
-            return False, user_idea, f"优化过程出错: {str(e)}"
-    
-    def _build_optimization_prompt(self, user_idea: str) -> str:
-        """构建优化提示词"""
-        return f"""你是一个专业的产品经理和技术顾问，擅长将用户的简单想法扩展为详细的产品描述。
+                logger.error(f"AI optimization failed: {response['error']}")
+                return False, user_idea, f"Optimization failed: {response['error']}"
 
-用户原始输入：
+        except Exception as e:
+            logger.error(f"Prompt optimization error: {e}")
+            return False, user_idea, f"Optimization process error: {str(e)}"
+
+    def _build_optimization_prompt(self, user_idea: str) -> str:
+        """Build optimization prompt"""
+        return f"""You are a professional product manager and technical consultant who excels at expanding users' simple ideas into detailed product descriptions.
+
+User's original input:
 {user_idea}
 
-请帮助优化这个创意描述，使其更加详细、具体和专业。优化后的描述应该包含以下要素：
+Please help optimize this creative description to make it more detailed, specific, and professional. The optimized description should include the following elements:
 
-1. **核心功能**：明确产品的主要功能和价值
-2. **目标用户**：定义产品的目标用户群体
-3. **使用场景**：描述产品的典型使用场景
-4. **技术特点**：提及可能需要的关键技术特性
-5. **商业价值**：阐述产品的市场价值和竞争优势
+1. **Core Features**: Clearly define the main features and value of the product
+2. **Target Users**: Define the target user demographic
+3. **Use Cases**: Describe typical use cases for the product
+4. **Technical Features**: Mention key technical characteristics that may be needed
+5. **Business Value**: Explain the market value and competitive advantages of the product
 
-请按以下JSON格式输出：
+Please output in the following JSON format:
 {{
-    "optimized_idea": "优化后的详细产品描述",
+    "optimized_idea": "Detailed optimized product description",
     "key_improvements": [
-        "改进点1",
-        "改进点2",
-        "改进点3"
+        "Improvement 1",
+        "Improvement 2",
+        "Improvement 3"
     ],
-    "suggestions": "进一步优化建议"
+    "suggestions": "Further optimization suggestions"
 }}
 
-要求：
-- 保持原始创意的核心思想
-- 使用专业但易懂的语言
-- 长度控制在200-400字之间
-- 突出产品的创新性和实用性"""
+Requirements:
+- Maintain the core idea of the original creative concept
+- Use professional but understandable language
+- Control length between 200-400 words
+- Highlight the product's innovation and practicality"""
 
     def _call_ai_service(self, prompt: str) -> Dict[str, Any]:
-        """调用AI服务"""
+        """Call AI service"""
         try:
             headers = {
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}"
             }
-            
+
             payload = {
                 "model": self.model_name,
                 "messages": [
@@ -101,70 +101,70 @@ class PromptOptimizer:
                 "max_tokens": 1000,
                 "temperature": 0.7
             }
-            
+
             response = requests.post(
                 self.api_url,
                 headers=headers,
                 json=payload,
-                timeout=300  # 优化：创意描述优化超时时间为300秒（5分钟）
+                timeout=300  # Optimization: creative description optimization timeout is 300 seconds (5 minutes)
             )
-            
+
             if response.status_code == 200:
                 data = response.json()
                 content = data.get('choices', [{}])[0].get('message', {}).get('content', '')
                 return {"success": True, "data": content}
             else:
-                return {"success": False, "error": f"API调用失败: {response.status_code}"}
-                
+                return {"success": False, "error": f"API call failed: {response.status_code}"}
+
         except Exception as e:
             return {"success": False, "error": str(e)}
-    
+
     def _parse_optimization_result(self, ai_response: str) -> Dict[str, Any]:
-        """解析AI优化结果"""
+        """Parse AI optimization result"""
         try:
-            # 尝试解析JSON
+            # Try to parse JSON
             start_idx = ai_response.find('{')
             end_idx = ai_response.rfind('}') + 1
-            
+
             if start_idx != -1 and end_idx != -1:
                 json_str = ai_response[start_idx:end_idx]
                 result = json.loads(json_str)
-                
+
                 return {
                     "optimized_idea": result.get("optimized_idea", ""),
                     "suggestions": result.get("suggestions", ""),
                     "key_improvements": result.get("key_improvements", [])
                 }
             else:
-                # 如果无法解析JSON，直接返回原始响应
+                # If cannot parse JSON, return raw response
                 return {
                     "optimized_idea": ai_response,
-                    "suggestions": "AI返回了优化建议，但格式需要调整",
+                    "suggestions": "AI returned optimization suggestions, but format needs adjustment",
                     "key_improvements": []
                 }
-                
+
         except json.JSONDecodeError:
-            # JSON解析失败，返回原始响应
+            # JSON parsing failed, return raw response
             return {
                 "optimized_idea": ai_response,
-                "suggestions": "AI返回了优化建议，但格式需要调整",
+                "suggestions": "AI returned optimization suggestions, but format needs adjustment",
                 "key_improvements": []
             }
-    
+
     def get_optimization_examples(self) -> list:
-        """获取优化示例"""
+        """Get optimization examples"""
         return [
             {
-                "original": "我想做一个购物网站",
-                "optimized": "开发一个面向年轻消费者的智能购物平台，集成AI推荐系统、社交分享功能和个性化用户体验。平台将提供多品类商品展示、智能搜索、用户评价系统和便捷的移动支付功能，旨在为用户提供个性化的购物体验和高质量的商品推荐服务。",
-                "improvements": ["明确目标用户", "定义核心功能", "突出技术特色"]
+                "original": "I want to make a shopping website",
+                "optimized": "Develop an intelligent shopping platform for young consumers, integrating an AI recommendation system, social sharing features, and personalized user experience. The platform will provide multi-category product display, intelligent search, user review system, and convenient mobile payment features, aiming to provide users with a personalized shopping experience and high-quality product recommendation services.",
+                "improvements": ["Defined target users", "Defined core features", "Highlighted technical characteristics"]
             },
             {
-                "original": "想搞个学习系统",
-                "optimized": "构建一个基于AI的个性化在线学习管理系统，支持多媒体内容展示、学习进度跟踪、智能题库管理和师生互动功能。系统将为教育机构和个人学习者提供完整的数字化学习解决方案，包括课程管理、作业批改、学习分析和成绩评估等功能。",
-                "improvements": ["扩展功能描述", "明确应用场景", "增加技术亮点"]
+                "original": "Want to create a learning system",
+                "optimized": "Build an AI-based personalized online learning management system that supports multimedia content display, learning progress tracking, intelligent question bank management, and teacher-student interaction features. The system will provide a complete digital learning solution for educational institutions and individual learners, including course management, homework grading, learning analytics, and grade evaluation functions.",
+                "improvements": ["Expanded feature description", "Clarified application scenarios", "Added technical highlights"]
             }
         ]
 
-# 全局优化器实例
+# Global optimizer instance
 prompt_optimizer = PromptOptimizer()

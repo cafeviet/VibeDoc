@@ -10,101 +10,101 @@ from datetime import datetime, timedelta
 from typing import Optional, Tuple, Dict, Any, List
 from urllib.parse import urlparse
 
-# 导入模块化组件
+# Import modular components
 from config import config
-# 已移除 mcp_direct_client，使用 enhanced_mcp_client
+# Removed mcp_direct_client, using enhanced_mcp_client
 from export_manager import export_manager
 from prompt_optimizer import prompt_optimizer
 from explanation_manager import explanation_manager, ProcessingStage
 from plan_editor import plan_editor
 
-# 配置日志
+# Configure logging
 logging.basicConfig(
     level=getattr(logging, config.log_level),
     format=config.log_format
 )
 logger = logging.getLogger(__name__)
 
-# API配置
+# API configuration
 API_KEY = config.ai_model.api_key
 API_URL = config.ai_model.api_url
 
-# 应用启动时的初始化
-logger.info("🚀 VibeDoc：您的随身AI产品经理与架构师")
+# Application initialization
+logger.info("🚀 VibeDoc: Your AI Product Manager & Architect")
 logger.info("📦 Version: 2.0.0 | Open Source Edition")
 logger.info(f"📊 Configuration: {json.dumps(config.get_config_summary(), ensure_ascii=False, indent=2)}")
 
-# 验证配置
+# Validate configuration
 config_errors = config.validate_config()
 if config_errors:
     for key, error in config_errors.items():
         logger.warning(f"⚠️ Configuration Warning {key}: {error}")
 
 def get_processing_explanation() -> str:
-    """获取处理过程的详细说明"""
+    """Get detailed explanation of the processing flow"""
     return explanation_manager.get_processing_explanation()
 
 def show_explanation() -> Tuple[str, str, str]:
-    """显示处理过程说明"""
+    """Show processing flow explanation"""
     explanation = get_processing_explanation()
     return (
-        gr.update(visible=False),  # 隐藏plan_output
-        gr.update(value=explanation, visible=True),  # 显示process_explanation
-        gr.update(visible=True)   # 显示hide_explanation_btn
+        gr.update(visible=False),  # Hide plan_output
+        gr.update(value=explanation, visible=True),  # Show process_explanation
+        gr.update(visible=True)   # Show hide_explanation_btn
     )
 
 def hide_explanation() -> Tuple[str, str, str]:
-    """隐藏处理过程说明"""
+    """Hide processing flow explanation"""
     return (
-        gr.update(visible=True),   # 显示plan_output
-        gr.update(visible=False),  # 隐藏process_explanation
-        gr.update(visible=False)   # 隐藏hide_explanation_btn
+        gr.update(visible=True),   # Show plan_output
+        gr.update(visible=False),  # Hide process_explanation
+        gr.update(visible=False)   # Hide hide_explanation_btn
     )
 
 def optimize_user_idea(user_idea: str) -> Tuple[str, str]:
     """
-    优化用户输入的创意描述
-    
+    Optimize user's idea description
+
     Args:
-        user_idea: 用户原始输入
-        
+        user_idea: User's original input
+
     Returns:
-        Tuple[str, str]: (优化后的描述, 优化信息)
+        Tuple[str, str]: (optimized description, optimization info)
     """
     if not user_idea or not user_idea.strip():
-        return "", "❌ 请先输入您的产品创意！"
-    
-    # 调用提示词优化器
+        return "", "❌ Please enter your product idea first!"
+
+    # Call prompt optimizer
     success, optimized_idea, suggestions = prompt_optimizer.optimize_user_input(user_idea)
-    
+
     if success:
         optimization_info = f"""
-## ✨ 创意优化成功！
+## ✨ Idea Optimization Successful!
 
-**🎯 优化建议：**
+**🎯 Optimization Suggestions:**
 {suggestions}
 
-**💡 提示：** 优化后的描述更加详细和专业，将帮助生成更高质量的开发计划。您可以：
-- 直接使用优化后的描述生成计划
-- 根据需要手动调整优化结果
-- 点击"重新优化"获得不同的优化建议
+**💡 Tip:** The optimized description is more detailed and professional, which will help generate higher quality development plans. You can:
+- Use the optimized description directly to generate a plan
+- Manually adjust the optimization results as needed
+- Click "Re-optimize" to get different optimization suggestions
 """
         return optimized_idea, optimization_info
     else:
-        return user_idea, f"⚠️ 优化失败：{suggestions}"
+        return user_idea, f"⚠️ Optimization failed: {suggestions}"
 
 def validate_input(user_idea: str) -> Tuple[bool, str]:
-    """验证用户输入"""
+    """Validate user input"""
     if not user_idea or not user_idea.strip():
-        return False, "❌ 请输入您的产品创意！"
-    
+        return False, "❌ Please enter your product idea!"
+
     if len(user_idea.strip()) < 10:
-        return False, "❌ 产品创意描述太短，请提供更详细的信息"
-    
+        return False, "❌ Product idea description is too short, please provide more details"
+
     return True, ""
 
 def validate_url(url: str) -> bool:
-    """验证URL格式"""
+    """Validate URL format"""
     try:
         result = urlparse(url)
         return all([result.scheme, result.netloc])
@@ -112,103 +112,103 @@ def validate_url(url: str) -> bool:
         return False
 
 def fetch_knowledge_from_url_via_mcp(url: str) -> tuple[bool, str]:
-    """通过增强版异步MCP服务从URL获取知识"""
+    """Fetch knowledge from URL via enhanced async MCP service"""
     from enhanced_mcp_client import call_fetch_mcp_async, call_deepwiki_mcp_async
-    
-    # 智能选择MCP服务
+
+    # Intelligently select MCP service
     if "deepwiki.org" in url.lower():
-        # DeepWiki MCP 专门处理 deepwiki.org 域名
+        # DeepWiki MCP specifically handles deepwiki.org domain
         try:
-            logger.info(f"🔍 检测到 deepwiki.org 链接，使用异步 DeepWiki MCP: {url}")
+            logger.info(f"🔍 Detected deepwiki.org link, using async DeepWiki MCP: {url}")
             result = call_deepwiki_mcp_async(url)
-            
+
             if result.success and result.data and len(result.data.strip()) > 10:
-                logger.info(f"✅ DeepWiki MCP异步调用成功，内容长度: {len(result.data)}, 耗时: {result.execution_time:.2f}s")
+                logger.info(f"✅ DeepWiki MCP async call successful, content length: {len(result.data)}, time: {result.execution_time:.2f}s")
                 return True, result.data
             else:
-                logger.warning(f"⚠️ DeepWiki MCP失败，改用 Fetch MCP: {result.error_message}")
+                logger.warning(f"⚠️ DeepWiki MCP failed, switching to Fetch MCP: {result.error_message}")
         except Exception as e:
-            logger.error(f"❌ DeepWiki MCP调用异常，改用 Fetch MCP: {str(e)}")
-    
-    # 使用通用的异步 Fetch MCP 服务
+            logger.error(f"❌ DeepWiki MCP call exception, switching to Fetch MCP: {str(e)}")
+
+    # Use generic async Fetch MCP service
     try:
-        logger.info(f"🌐 使用异步 Fetch MCP 获取内容: {url}")
-        result = call_fetch_mcp_async(url, max_length=8000)  # 增加长度限制
-        
+        logger.info(f"🌐 Using async Fetch MCP to retrieve content: {url}")
+        result = call_fetch_mcp_async(url, max_length=8000)  # Increased length limit
+
         if result.success and result.data and len(result.data.strip()) > 10:
-            logger.info(f"✅ Fetch MCP异步调用成功，内容长度: {len(result.data)}, 耗时: {result.execution_time:.2f}s")
+            logger.info(f"✅ Fetch MCP async call successful, content length: {len(result.data)}, time: {result.execution_time:.2f}s")
             return True, result.data
         else:
-            logger.warning(f"⚠️ Fetch MCP调用失败: {result.error_message}")
-            return False, f"MCP服务调用失败: {result.error_message or '未知错误'}"
+            logger.warning(f"⚠️ Fetch MCP call failed: {result.error_message}")
+            return False, f"MCP service call failed: {result.error_message or 'Unknown error'}"
     except Exception as e:
-        logger.error(f"❌ Fetch MCP调用异常: {str(e)}")
-        return False, f"MCP服务调用异常: {str(e)}"
+        logger.error(f"❌ Fetch MCP call exception: {str(e)}")
+        return False, f"MCP service call exception: {str(e)}"
 
 def get_mcp_status_display() -> str:
-    """获取MCP服务状态显示"""
+    """Get MCP service status display"""
     try:
         from enhanced_mcp_client import async_mcp_client
 
-        # 快速测试两个服务的连通性
+        # Quick test of two service connectivity
         services_status = []
 
-        # 测试Fetch MCP
+        # Test Fetch MCP
         fetch_test_result = async_mcp_client.call_mcp_service_async(
             "fetch", "fetch", {"url": "https://httpbin.org/get", "max_length": 100}
         )
         fetch_ok = fetch_test_result.success
         fetch_time = fetch_test_result.execution_time
 
-        # 测试DeepWiki MCP
+        # Test DeepWiki MCP
         deepwiki_test_result = async_mcp_client.call_mcp_service_async(
             "deepwiki", "deepwiki_fetch", {"url": "https://deepwiki.org/openai/openai-python", "mode": "aggregate"}
         )
         deepwiki_ok = deepwiki_test_result.success
         deepwiki_time = deepwiki_test_result.execution_time
 
-        # 构建状态显示
+        # Build status display
         fetch_icon = "✅" if fetch_ok else "❌"
         deepwiki_icon = "✅" if deepwiki_ok else "❌"
 
         status_lines = [
-            "## 🚀 异步MCP服务状态",
-            f"- {fetch_icon} **Fetch MCP**: {'在线' if fetch_ok else '离线'} (通用网页抓取)"
+            "## 🚀 Async MCP Service Status",
+            f"- {fetch_icon} **Fetch MCP**: {'Online' if fetch_ok else 'Offline'} (General web scraping)"
         ]
-        
+
         if fetch_ok:
-            status_lines.append(f"  ⏱️ 响应时间: {fetch_time:.2f}秒")
-        
-        status_lines.append(f"- {deepwiki_icon} **DeepWiki MCP**: {'在线' if deepwiki_ok else '离线'} (仅限 deepwiki.org)")
-        
+            status_lines.append(f"  ⏱️ Response time: {fetch_time:.2f}s")
+
+        status_lines.append(f"- {deepwiki_icon} **DeepWiki MCP**: {'Online' if deepwiki_ok else 'Offline'} (deepwiki.org only)")
+
         if deepwiki_ok:
-            status_lines.append(f"  ⏱️ 响应时间: {deepwiki_time:.2f}秒")
-        
+            status_lines.append(f"  ⏱️ Response time: {deepwiki_time:.2f}s")
+
         status_lines.extend([
             "",
-            "🧠 **智能异步路由:**",
-            "- `deepwiki.org` → DeepWiki MCP (异步处理)",
-            "- 其他网站 → Fetch MCP (异步处理)", 
-            "- HTTP 202 → SSE监听 → 结果获取",
-            "- 自动降级 + 错误恢复"
+            "🧠 **Smart Async Routing:**",
+            "- `deepwiki.org` → DeepWiki MCP (async processing)",
+            "- Other sites → Fetch MCP (async processing)",
+            "- HTTP 202 → SSE listening → Result retrieval",
+            "- Automatic fallback + error recovery"
         ])
-        
+
         return "\n".join(status_lines)
-        
+
     except Exception as e:
-        return f"## MCP服务状态\n- ❌ **检查失败**: {str(e)}\n- 💡 请确保enhanced_mcp_client.py文件存在"
+        return f"## MCP Service Status\n- ❌ **Check failed**: {str(e)}\n- 💡 Please ensure enhanced_mcp_client.py file exists"
 
 def call_mcp_service(url: str, payload: Dict[str, Any], service_name: str, timeout: int = 120) -> Tuple[bool, str]:
-    """统一的MCP服务调用函数
-    
+    """Unified MCP service call function
+
     Args:
-        url: MCP服务URL
-        payload: 请求载荷
-        service_name: 服务名称（用于日志）
-        timeout: 超时时间
-        
+        url: MCP service URL
+        payload: Request payload
+        service_name: Service name (for logging)
+        timeout: Timeout duration
+
     Returns:
-        (success, data): 成功标志和返回数据
+        (success, data): Success flag and returned data
     """
     try:
         logger.info(f"🔥 DEBUG: Calling {service_name} MCP service at {url}")
@@ -228,13 +228,13 @@ def call_mcp_service(url: str, payload: Dict[str, Any], service_name: str, timeo
             response_data = response.json()
             logger.info(f"🔥 DEBUG: Response JSON: {json.dumps(response_data, ensure_ascii=False, indent=2)}")
         except:
-            response_text = response.text[:1000]  # 只打印前1000个字符
+            response_text = response.text[:1000]  # Only print first 1000 characters
             logger.info(f"🔥 DEBUG: Response text: {response_text}")
-        
+
         if response.status_code == 200:
             data = response.json()
-            
-            # 检查多种可能的响应格式
+
+            # Check multiple possible response formats
             content = None
             if "data" in data and data["data"]:
                 content = data["data"]
@@ -245,117 +245,117 @@ def call_mcp_service(url: str, payload: Dict[str, Any], service_name: str, timeo
             elif "message" in data and data["message"]:
                 content = data["message"]
             else:
-                # 如果以上都没有，尝试直接使用整个响应
+                # If none of the above, try using the entire response directly
                 content = str(data)
-            
+
             if content and len(str(content).strip()) > 10:
                 logger.info(f"✅ {service_name} MCP service returned {len(str(content))} characters")
                 return True, str(content)
             else:
                 logger.warning(f"⚠️ {service_name} MCP service returned empty or invalid data: {data}")
-                return False, f"❌ {service_name} MCP返回空数据或格式错误"
+                return False, f"❌ {service_name} MCP returned empty data or format error"
         else:
             logger.error(f"❌ {service_name} MCP service failed with status {response.status_code}")
             logger.error(f"❌ Response content: {response.text[:500]}")
-            return False, f"❌ {service_name} MCP调用失败: HTTP {response.status_code}"
-            
+            return False, f"❌ {service_name} MCP call failed: HTTP {response.status_code}"
+
     except requests.exceptions.Timeout:
         logger.error(f"⏰ {service_name} MCP service timeout after {timeout}s")
-        return False, f"❌ {service_name} MCP调用超时"
+        return False, f"❌ {service_name} MCP call timeout"
     except requests.exceptions.ConnectionError as e:
         logger.error(f"🔌 {service_name} MCP service connection failed: {str(e)}")
-        return False, f"❌ {service_name} MCP连接失败"
+        return False, f"❌ {service_name} MCP connection failed"
     except Exception as e:
         logger.error(f"💥 {service_name} MCP service error: {str(e)}")
-        return False, f"❌ {service_name} MCP调用错误: {str(e)}"
+        return False, f"❌ {service_name} MCP call error: {str(e)}"
 
 def fetch_external_knowledge(reference_url: str) -> str:
-    """获取外部知识库内容 - 使用模块化MCP管理器，防止虚假链接生成"""
+    """Fetch external knowledge base content - using modular MCP manager, preventing fake link generation"""
     if not reference_url or not reference_url.strip():
         return ""
-    
-    # 验证URL是否可访问
+
+    # Validate URL accessibility
     url = reference_url.strip()
-    logger.info(f"🔍 开始处理外部参考链接: {url}")
-    
+    logger.info(f"🔍 Starting to process external reference link: {url}")
+
     try:
-        # 简单的HEAD请求检查URL是否存在
-        logger.info(f"🌐 验证链接可访问性: {url}")
+        # Simple HEAD request to check URL existence
+        logger.info(f"🌐 Validating link accessibility: {url}")
         response = requests.head(url, timeout=10, allow_redirects=True)
-        logger.info(f"📡 链接验证结果: HTTP {response.status_code}")
-        
+        logger.info(f"📡 Link validation result: HTTP {response.status_code}")
+
         if response.status_code >= 400:
-            logger.warning(f"⚠️ 提供的URL不可访问: {url} (HTTP {response.status_code})")
+            logger.warning(f"⚠️ Provided URL is not accessible: {url} (HTTP {response.status_code})")
             return f"""
-## ⚠️ 参考链接状态提醒
+## ⚠️ Reference Link Status Notice
 
-**🔗 提供的链接**: {url}
+**🔗 Provided link**: {url}
 
-**❌ 链接状态**: 无法访问 (HTTP {response.status_code})
+**❌ Link status**: Cannot access (HTTP {response.status_code})
 
-**💡 建议**: 
-- 请检查链接是否正确
-- 或者移除参考链接，使用纯AI生成模式
-- AI将基于创意描述生成专业的开发方案
+**💡 Suggestions**:
+- Please check if the link is correct
+- Or remove the reference link and use pure AI generation mode
+- AI will generate professional development plan based on idea description
 
 ---
 """
         else:
-            logger.info(f"✅ 链接可访问，状态码: {response.status_code}")
-            
+            logger.info(f"✅ Link is accessible, status code: {response.status_code}")
+
     except requests.exceptions.Timeout:
-        logger.warning(f"⏰ URL验证超时: {url}")
+        logger.warning(f"⏰ URL validation timeout: {url}")
         return f"""
-## 🔗 参考链接处理说明
+## 🔗 Reference Link Processing Note
 
-**📍 提供的链接**: {url}
+**📍 Provided link**: {url}
 
-**⏰ 处理状态**: 链接验证超时
+**⏰ Processing status**: Link validation timeout
 
-**🤖 AI处理**: 将基于创意内容进行智能分析，不依赖外部链接
+**🤖 AI Processing**: Will perform intelligent analysis based on idea content, without relying on external links
 
-**💡 说明**: 为确保生成质量，AI会根据创意描述生成完整方案，避免引用不确定的外部内容
+**💡 Note**: To ensure generation quality, AI will generate complete plan based on idea description, avoiding uncertain external content references
 
 ---
 """
     except Exception as e:
-        logger.warning(f"⚠️ URL验证失败: {url} - {str(e)}")
+        logger.warning(f"⚠️ URL validation failed: {url} - {str(e)}")
         return f"""
-## 🔗 参考链接处理说明
+## 🔗 Reference Link Processing Note
 
-**📍 提供的链接**: {url}
+**📍 Provided link**: {url}
 
-**🔍 处理状态**: 暂时无法验证链接可用性 ({str(e)[:100]})
+**🔍 Processing status**: Temporarily unable to validate link availability ({str(e)[:100]})
 
-**🤖 AI处理**: 将基于创意内容进行智能分析，不依赖外部链接
+**🤖 AI Processing**: Will perform intelligent analysis based on idea content, without relying on external links
 
-**💡 说明**: 为确保生成质量，AI会根据创意描述生成完整方案，避免引用不确定的外部内容
+**💡 Note**: To ensure generation quality, AI will generate complete plan based on idea description, avoiding uncertain external content references
 
 ---
 """
     
-    # 尝试调用MCP服务
-    logger.info(f"🔄 尝试调用MCP服务获取知识...")
+    # Attempt to call MCP service
+    logger.info(f"🔄 Attempting to call MCP service to retrieve knowledge...")
     mcp_start_time = datetime.now()
     success, knowledge = fetch_knowledge_from_url_via_mcp(url)
     mcp_duration = (datetime.now() - mcp_start_time).total_seconds()
-    
-    logger.info(f"📊 MCP服务调用结果: 成功={success}, 内容长度={len(knowledge) if knowledge else 0}, 耗时={mcp_duration:.2f}秒")
+
+    logger.info(f"📊 MCP service call result: Success={success}, Content Length={len(knowledge) if knowledge else 0}, Duration={mcp_duration:.2f}s")
     
     if success and knowledge and len(knowledge.strip()) > 50:
-        # MCP服务成功返回有效内容
-        logger.info(f"✅ MCP服务成功获取知识，内容长度: {len(knowledge)} 字符")
-        
-        # 验证返回的内容是否包含实际知识而不是错误信息
-        if not any(keyword in knowledge.lower() for keyword in ['error', 'failed', '错误', '失败', '不可用']):
+        # MCP service successfully returned valid content
+        logger.info(f"✅ MCP service successfully retrieved knowledge, Content Length: {len(knowledge)} characters")
+
+        # Verify that returned content contains actual knowledge and not error information
+        if not any(keyword in knowledge.lower() for keyword in ['error', 'failed', 'Error', 'Failed', 'Unavailable']):
             return f"""
-## 📚 外部知识库参考
+## 📚 External Knowledge Base Reference
 
-**🔗 来源链接**: {url}
+**🔗 Source Link**: {url}
 
-**✅ 获取状态**: MCP服务成功获取
+**✅ Retrieval Status**: Successfully retrieved via MCP service
 
-**📊 内容概览**: 已获取 {len(knowledge)} 字符的参考资料
+**📊 Content Overview**: Retrieved {len(knowledge)} characters of reference material
 
 ---
 
@@ -364,208 +364,208 @@ def fetch_external_knowledge(reference_url: str) -> str:
 ---
 """
         else:
-            logger.warning(f"⚠️ MCP返回内容包含错误信息: {knowledge[:200]}")
+            logger.warning(f"⚠️ MCP returned content contains error information: {knowledge[:200]}")
     else:
-        # MCP服务失败或返回无效内容，提供明确说明
-        logger.warning(f"⚠️ MCP服务调用失败或返回无效内容")
-        
-        # 详细诊断MCP服务状态
+        # MCP service failed or returned invalid content, provide clear explanation
+        logger.warning(f"⚠️ MCP service call failed or returned invalid content")
+
+        # Detailed diagnosis of MCP service status
         mcp_status = get_mcp_status_display()
-        logger.info(f"🔍 MCP服务状态详情: {mcp_status}")
+        logger.info(f"🔍 MCP service status details: {mcp_status}")
         
         return f"""
-## 🔗 外部知识处理说明
+## 🔗 External Knowledge Processing Note
 
-**📍 参考链接**: {url}
+**📍 Reference Link**: {url}
 
-**🎯 处理方式**: 智能分析模式
+**🎯 Processing Mode**: Intelligent Analysis Mode
 
-**� MCP服务状态**: 
+**� MCPService status**: 
 {mcp_status}
 
-**�💭 处理策略**: 当前外部知识服务暂时不可用，AI将基于以下方式生成方案：
-- ✅ 基于创意描述进行深度分析
-- ✅ 结合行业最佳实践
-- ✅ 提供完整的技术方案
-- ✅ 生成实用的编程提示词
+**�💭 Processing Strategy**: External knowledge service is temporarily unavailable, AI will generate plan based on：
+- ✅ In-depth analysis based on idea description
+- ✅ Industry best practices
+- ✅ Complete technical solution
+- ✅ Practical programming prompts
 
-**🎉 优势**: 确保生成内容的准确性和可靠性，避免引用不确定的外部信息
+**🎉 Advantages**: Ensures accuracy and reliability of generated content, avoids referencing uncertain external information
 
-**🔧 技术细节**: 
-- MCP调用耗时: {mcp_duration:.2f}秒
-- 返回内容长度: {len(knowledge) if knowledge else 0} 字符
-- 服务状态: {'成功' if success else '失败'}
+**🔧 Technical Details**: 
+- MCP call duration: {mcp_duration:.2f}s
+- Returned content length: {len(knowledge) if knowledge else 0} characters
+- Service status: {'Success' if success else 'Failed'}
 
 ---
 """
 
 def generate_enhanced_reference_info(url: str, source_type: str, error_msg: str = None) -> str:
-    """生成增强的参考信息，当MCP服务不可用时提供有用的上下文"""
+    """Generate enhanced reference information, providing useful context when MCP service is unavailable"""
     from urllib.parse import urlparse
     
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
     path = parsed_url.path
     
-    # 根据URL结构推断内容类型
+    # Infer content type based on URL structure
     content_hints = []
     
-    # 检测常见的技术站点
+    # Detect common tech sites
     if "github.com" in domain:
-        content_hints.append("💻 开源代码仓库")
+        content_hints.append("💻 Open Source Code Repository")
     elif "stackoverflow.com" in domain:
-        content_hints.append("❓ 技术问答")
+        content_hints.append("❓ Tech Q&A")
     elif "medium.com" in domain:
-        content_hints.append("📝 技术博客")
+        content_hints.append("📝 Tech Blog")
     elif "dev.to" in domain:
-        content_hints.append("👨‍💻 开发者社区")
+        content_hints.append("👨‍💻 Developer Community")
     elif "csdn.net" in domain:
-        content_hints.append("🇨🇳 CSDN技术博客")
+        content_hints.append("🇨🇳 CSDNTech Blog")
     elif "juejin.cn" in domain:
-        content_hints.append("💎 掘金技术文章")
+        content_hints.append("💎 Juejin Tech Article")
     elif "zhihu.com" in domain:
-        content_hints.append("🧠 知乎技术讨论")
+        content_hints.append("🧠 Zhihu Tech Discussion")
     elif "blog" in domain:
-        content_hints.append("📖 技术博客")
+        content_hints.append("📖 Tech Blog")
     elif "docs" in domain:
-        content_hints.append("📚 技术文档")
+        content_hints.append("📚 Technical Documentation")
     elif "wiki" in domain:
-        content_hints.append("📖 知识库")
+        content_hints.append("📖 Knowledge Base")
     else:
-        content_hints.append("🔗 参考资料")
+        content_hints.append("🔗 Reference Material")
     
-    # 根据路径推断内容
+    # Infer content based on path
     if "/article/" in path or "/post/" in path:
-        content_hints.append("📄 文章内容")
+        content_hints.append("📄 Article Content")
     elif "/tutorial/" in path:
-        content_hints.append("📚 教程指南")
+        content_hints.append("📚 Tutorial Guide")
     elif "/docs/" in path:
-        content_hints.append("📖 技术文档")
+        content_hints.append("📖 Technical Documentation")
     elif "/guide/" in path:
-        content_hints.append("📋 使用指南")
+        content_hints.append("📋 User Guide")
     
-    hint_text = " | ".join(content_hints) if content_hints else "📄 网页内容"
+    hint_text = " | ".join(content_hints) if content_hints else "📄 Web Content"
     
     reference_info = f"""
-## 🔗 {source_type}参考
+## 🔗 {source_type}Reference
 
-**📍 来源链接：** [{domain}]({url})
+**📍 Source Link:** [{domain}]({url})
 
-**🏷️ 内容类型：** {hint_text}
+**🏷️ Content Type:** {hint_text}
 
-**🤖 AI增强分析：** 
-> 虽然MCP服务暂时不可用，但AI将基于链接信息和上下文进行智能分析，
-> 并在生成的开发计划中融入该参考资料的相关性建议。
+**🤖 AI Enhanced Analysis:** 
+> Although MCP service is temporarily unavailable, AI will perform intelligent analysis based on link information and context,
+> 并在Generate的Development Plan中融入该Reference Material的相关性建议。
 
-**📋 参考价值：**
-- ✅ 提供技术选型参考
-- ✅ 补充实施细节
-- ✅ 增强方案可行性
-- ✅ 丰富最佳实践
+**📋 Reference价值：**
+- ✅ 提供技术选型Reference
+- ✅ Supplement implementation details
+- ✅ Enhance solution feasibility
+- ✅ Enrich best practices
 
 ---
 """
     
     if error_msg and not error_msg.startswith("❌"):
-        reference_info += f"\n**⚠️ 服务状态：** {error_msg}\n"
+        reference_info += f"\n**⚠️ Service status：** {error_msg}\n"
     
     return reference_info
 
 def validate_and_fix_content(content: str) -> str:
-    """验证和修复生成的内容，包括Mermaid语法、链接验证等"""
+    """Validate and fix generated content, including Mermaid syntax, link validation, etc."""
     if not content:
         return content
     
-    logger.info("🔍 开始内容验证和修复...")
+    logger.info("🔍 StartContent validation和修复...")
     
-    # 记录修复项目
+    # Record fix items
     fixes_applied = []
     
-    # 计算初始质量分数
+    # Calculate initial quality score
     initial_quality_score = calculate_quality_score(content)
-    logger.info(f"📊 初始内容质量分数: {initial_quality_score}/100")
+    logger.info(f"📊 Initial content quality score: {initial_quality_score}/100")
     
-    # 1. 修复Mermaid图表语法错误
+    # 1. Fix Mermaid diagram syntax errors
     original_content = content
     content = fix_mermaid_syntax(content)
     if content != original_content:
-        fixes_applied.append("修复Mermaid图表语法")
+        fixes_applied.append("Fixed Mermaid diagram syntax")
     
-    # 2. 验证和清理虚假链接
+    # 2. Validate and clean fake links
     original_content = content
     content = validate_and_clean_links(content)
     if content != original_content:
-        fixes_applied.append("清理虚假链接")
+        fixes_applied.append("Cleaned fake links")
     
-    # 3. 修复日期一致性
+    # 3. Fix date consistency
     original_content = content
     content = fix_date_consistency(content)
     if content != original_content:
-        fixes_applied.append("更新过期日期")
+        fixes_applied.append("Updated outdated dates")
     
-    # 4. 修复格式问题
+    # 4. Fix formatting issues
     original_content = content
     content = fix_formatting_issues(content)
     if content != original_content:
-        fixes_applied.append("修复格式问题")
+        fixes_applied.append("Fixed formatting issues")
     
-    # 重新计算质量分数
+    # Recalculate quality score
     final_quality_score = calculate_quality_score(content)
     
-    # 移除质量报告显示，只记录日志
+    # Remove quality report display, only log
     if final_quality_score > initial_quality_score + 5:
         improvement = final_quality_score - initial_quality_score
-        logger.info(f"📈 内容质量提升: {initial_quality_score}/100 → {final_quality_score}/100 (提升{improvement}分)")
+        logger.info(f"📈 Content quality improved: {initial_quality_score}/100 → {final_quality_score}/100 (improvement{improvement}分)")
         if fixes_applied:
-            logger.info(f"🔧 应用修复: {', '.join(fixes_applied)}")
+            logger.info(f"🔧 Applied fixes: {', '.join(fixes_applied)}")
     
-    logger.info(f"✅ 内容验证和修复完成，最终质量分数: {final_quality_score}/100")
+    logger.info(f"✅ Content validation and fixing completed, final quality score: {final_quality_score}/100")
     if fixes_applied:
-        logger.info(f"🔧 应用了以下修复: {', '.join(fixes_applied)}")
+        logger.info(f"🔧 Applied the following fixes: {', '.join(fixes_applied)}")
     
     return content
 
 def calculate_quality_score(content: str) -> int:
-    """计算内容质量分数（0-100）"""
+    """Calculate content quality score (0-100)"""
     if not content:
         return 0
     
     score = 0
     max_score = 100
     
-    # 1. 基础内容完整性 (30分)
+    # 1. Basic content completeness (30 points)
     if len(content) > 500:
         score += 15
     if len(content) > 2000:
         score += 15
     
-    # 2. 结构完整性 (25分)
+    # 2. Structure completeness (25 points)
     structure_checks = [
-        '# 🚀 AI生成的开发计划',  # 标题
-        '## 🤖 AI编程助手提示词',   # AI提示词部分
+        '# 🚀 AI-Generated Development Plan',  # 标题
+        '## 🤖 AI Programming Assistant Prompts',   # AIPrompt部分
         '```mermaid',              # Mermaid图表
-        '项目开发甘特图',           # 甘特图
+        'Project Development Gantt Chart',           # 甘特图
     ]
     
     for check in structure_checks:
         if check in content:
             score += 6
     
-    # 3. 日期准确性 (20分)
+    # 3. Date accuracy (20 points)
     import re
     current_year = datetime.now().year
     
-    # 检查是否有当前年份或以后的日期
+    # Check if there are current year or later dates
     recent_dates = re.findall(r'202[5-9]-\d{2}-\d{2}', content)
     if recent_dates:
         score += 10
     
-    # 检查是否没有过期日期
+    # Check if there are no expired dates
     old_dates = re.findall(r'202[0-3]-\d{2}-\d{2}', content)
     if not old_dates:
         score += 10
     
-    # 4. 链接质量 (15分)
+    # 4. Link quality (15 points)
     fake_link_patterns = [
         r'blog\.csdn\.net/username',
         r'github\.com/username', 
@@ -577,10 +577,10 @@ def calculate_quality_score(content: str) -> int:
     if not has_fake_links:
         score += 15
     
-    # 5. Mermaid语法质量 (10分)
+    # 5. Mermaid syntax quality (10 points)
     mermaid_issues = [
-        r'## 🎯 [A-Z]',  # 错误的标题在图表中
-        r'```mermaid\n## 🎯',  # 格式错误
+        r'## 🎯 [A-Z]',  # Erroneous titles in diagrams
+        r'```mermaid\n## 🎯',  # Format error
     ]
     
     has_mermaid_issues = any(re.search(pattern, content, re.MULTILINE) for pattern in mermaid_issues)
@@ -590,37 +590,37 @@ def calculate_quality_score(content: str) -> int:
     return min(score, max_score)
 
 def fix_mermaid_syntax(content: str) -> str:
-    """修复Mermaid图表中的语法错误并优化渲染"""
+    """Fix syntax errors in Mermaid diagrams and optimize rendering"""
     import re
     
-    # 修复常见的Mermaid语法错误
+    # Fix common Mermaid syntax errors
     fixes = [
-        # 移除图表代码中的额外符号和标记
+        # Remove extra symbols and markers in diagram code
         (r'## 🎯 ([A-Z]\s*-->)', r'\1'),
         (r'## 🎯 (section [^)]+)', r'\1'),
         (r'(\n|\r\n)## 🎯 ([A-Z]\s*-->)', r'\n    \2'),
         (r'(\n|\r\n)## 🎯 (section [^\n]+)', r'\n    \2'),
         
-        # 修复节点定义中的多余符号
+        # Fix redundant symbols in node definitions
         (r'## 🎯 ([A-Z]\[[^\]]+\])', r'\1'),
         
-        # 确保Mermaid代码块格式正确
+        # Ensure Mermaid code block format is correct
         (r'```mermaid\n## 🎯', r'```mermaid'),
         
-        # 移除标题级别错误
+        # Remove title level errors
         (r'\n##+ 🎯 ([A-Z])', r'\n    \1'),
         
-        # 修复中文节点名称的问题 - 彻底清理引号格式
-        (r'([A-Z]+)\["([^"]+)"\]', r'\1["\2"]'),  # 标准格式：A["文本"]
-        (r'([A-Z]+)\[""([^"]+)""\]', r'\1["\2"]'),  # 双引号错误：A[""文本""]
-        (r'([A-Z]+)\["⚡"([^"]+)""\]', r'\1["\2"]'),  # 带emoji错误
-        (r'([A-Z]+)\[([^\]]*[^\x00-\x7F][^\]]*)\]', r'\1["\2"]'),  # 中文无引号
+        # Fix Chinese node name issues - thoroughly clean quote format
+        (r'([A-Z]+)\["([^"]+)"\]', r'\1["\2"]'),  # Standard format: A["text"]
+        (r'([A-Z]+)\[""([^"]+)""\]', r'\1["\2"]'),  # Double quote error: A[""text""]
+        (r'([A-Z]+)\["⚡"([^"]+)""\]', r'\1["\2"]'),  # With emoji error
+        (r'([A-Z]+)\[([^\]]*[^\x00-\x7F][^\]]*)\]', r'\1["\2"]'),  # Chinese without quotes
         
-        # 确保流程图语法正确
+        # Ensure flowchart syntax is correct
         (r'graph TB\n\s*graph', r'graph TB'),
         (r'flowchart TD\n\s*flowchart', r'flowchart TD'),
         
-        # 修复箭头语法
+        # Fix arrow syntax
         (r'-->', r' --> '),
         (r'-->([A-Z])', r'--> \1'),
         (r'([A-Z])-->', r'\1 -->'),
@@ -629,22 +629,22 @@ def fix_mermaid_syntax(content: str) -> str:
     for pattern, replacement in fixes:
         content = re.sub(pattern, replacement, content, flags=re.MULTILINE)
     
-    # 添加Mermaid渲染增强标记
+    # Add Mermaid rendering enhancement markers
     content = enhance_mermaid_blocks(content)
     
     return content
 
 def enhance_mermaid_blocks(content: str) -> str:
-    """简化Mermaid代码块处理，避免渲染冲突"""
+    """Simplify Mermaid code block processing to avoid rendering conflicts"""
     import re
     
-    # 查找所有Mermaid代码块并直接返回，不添加额外包装器
-    # 因为包装器可能导致渲染问题
+    # Find all Mermaid code blocks and return directly without adding extra wrappers
+    # Because wrappers may cause rendering issues
     mermaid_pattern = r'```mermaid\n(.*?)\n```'
     
     def clean_mermaid_block(match):
         mermaid_content = match.group(1)
-        # 直接返回清理过的Mermaid块
+        # Return cleaned Mermaid block directly
         return f'```mermaid\n{mermaid_content}\n```'
     
     content = re.sub(mermaid_pattern, clean_mermaid_block, content, flags=re.DOTALL)
@@ -652,12 +652,12 @@ def enhance_mermaid_blocks(content: str) -> str:
     return content
 
 def validate_and_clean_links(content: str) -> str:
-    """验证和清理虚假链接，增强链接质量"""
+    """验证和Cleaned fake links，增强链接质量"""
     import re
     
-    # 检测并移除虚假链接模式
+    # Detect and remove fake link patterns
     fake_link_patterns = [
-        # Markdown链接格式
+        # Markdown link format
         r'\[([^\]]+)\]\(https?://blog\.csdn\.net/username/article/details/\d+\)',
         r'\[([^\]]+)\]\(https?://github\.com/username/[^\)]+\)',
         r'\[([^\]]+)\]\(https?://[^/]*example\.com[^\)]*\)',
@@ -665,56 +665,56 @@ def validate_and_clean_links(content: str) -> str:
         r'\[([^\]]+)\]\(https?://[^/]*test\.com[^\)]*\)',
         r'\[([^\]]+)\]\(https?://localhost[^\)]*\)',
         
-        # 新增：更多虚假链接模式
-        r'\[([^\]]+)\]\(https?://medium\.com/@[^/]+/[^\)]*\d{9,}[^\)]*\)',  # Medium虚假文章
-        r'\[([^\]]+)\]\(https?://github\.com/[^/]+/[^/\)]*education[^\)]*\)',  # GitHub虚假教育项目
-        r'\[([^\]]+)\]\(https?://www\.kdnuggets\.com/\d{4}/\d{2}/[^\)]*\)',  # KDNuggets虚假文章
-        r'\[([^\]]+)\]\(https0://[^\)]+\)',  # 错误的协议
+        # New: More fake link patterns
+        r'\[([^\]]+)\]\(https?://medium\.com/@[^/]+/[^\)]*\d{9,}[^\)]*\)',  # Medium fake article
+        r'\[([^\]]+)\]\(https?://github\.com/[^/]+/[^/\)]*education[^\)]*\)',  # GitHub fake education project
+        r'\[([^\]]+)\]\(https?://www\.kdnuggets\.com/\d{4}/\d{2}/[^\)]*\)',  # KDNuggets fake article
+        r'\[([^\]]+)\]\(https0://[^\)]+\)',  # Erroneous protocol
         
-        # 纯URL格式
+        # Plain URL format
         r'https?://blog\.csdn\.net/username/article/details/\d+',
         r'https?://github\.com/username/[^\s\)]+',
         r'https?://[^/]*example\.com[^\s\)]*',
         r'https?://[^/]*xxx\.com[^\s\)]*',
         r'https?://[^/]*test\.com[^\s\)]*',
         r'https?://localhost[^\s\)]*',
-        r'https0://[^\s\)]+',  # 错误的协议
+        r'https0://[^\s\)]+',  # Erroneous protocol
         r'https?://medium\.com/@[^/]+/[^\s]*\d{9,}[^\s]*',
         r'https?://github\.com/[^/]+/[^/\s]*education[^\s]*',
         r'https?://www\.kdnuggets\.com/\d{4}/\d{2}/[^\s]*',
     ]
     
     for pattern in fake_link_patterns:
-        # 将虚假链接替换为普通文本描述
+        # Replace fake links with plain text descriptions
         def replace_fake_link(match):
             if match.groups():
-                return f"**{match.group(1)}** (基于行业标准)"
+                return f"**{match.group(1)}** (Based on industry standards)"
             else:
-                return "（基于行业最佳实践）"
+                return "(Based on industry best practices)"
         
         content = re.sub(pattern, replace_fake_link, content, flags=re.IGNORECASE)
     
-    # 验证并增强真实链接
+    # Validate and enhance real links
     content = enhance_real_links(content)
     
     return content
 
 def enhance_real_links(content: str) -> str:
-    """验证并增强真实链接的可用性"""
+    """Validate and enhance availability of real links"""
     import re
     
-    # 查找所有markdown链接
+    # Find all markdown links
     link_pattern = r'\[([^\]]+)\]\(([^)]+)\)'
     
     def validate_link(match):
         link_text = match.group(1)
         link_url = match.group(2)
         
-        # 检查是否是有效的URL格式
+        # Check if URL format is valid
         if not validate_url(link_url):
-            return f"**{link_text}** (参考资源)"
+            return f"**{link_text}** (Reference resource)"
         
-        # 检查是否是常见的技术文档网站
+        # Check if it is a common technical documentation website
         trusted_domains = [
             'docs.python.org', 'nodejs.org', 'reactjs.org', 'vuejs.org',
             'angular.io', 'flask.palletsprojects.com', 'fastapi.tiangolo.com',
@@ -724,67 +724,67 @@ def enhance_real_links(content: str) -> str:
             'mysql.com', 'nginx.org', 'apache.org'
         ]
         
-        # 如果是受信任的域名，保留链接
+        # If it is a trusted domain, keep the link
         for domain in trusted_domains:
             if domain in link_url.lower():
                 return f"[{link_text}]({link_url})"
         
-        # 对于其他链接，转换为安全的文本引用
-        return f"**{link_text}** (技术参考)"
+        # For other links, convert to safe text reference
+        return f"**{link_text}** (Technical reference)"
     
     content = re.sub(link_pattern, validate_link, content)
     
     return content
 
 def fix_date_consistency(content: str) -> str:
-    """修复日期一致性问题"""
+    """Fix date consistency issues"""
     import re
     from datetime import datetime
     
     current_year = datetime.now().year
     
-    # 替换2024年以前的日期为当前年份
+    # Replace dates before 2024 with current year
     old_year_patterns = [
-        r'202[0-3]-\d{2}-\d{2}',  # 2020-2023的日期
-        r'202[0-3]年',            # 2020-2023年
+        r'202[0-3]-\d{2}-\d{2}',  # Dates from 2020-2023
+        r'202[0-3]year',            # Year 2020-2023
     ]
     
     for pattern in old_year_patterns:
         def replace_old_date(match):
             old_date = match.group(0)
             if '-' in old_date:
-                # 日期格式：YYYY-MM-DD
+                # Date format: YYYY-MM-DD
                 parts = old_date.split('-')
                 return f"{current_year}-{parts[1]}-{parts[2]}"
             else:
-                # 年份格式：YYYY年
-                return f"{current_year}年"
+                # Year format: YYYY year
+                return f"{current_year}year"
         
         content = re.sub(pattern, replace_old_date, content)
     
     return content
 
 def fix_formatting_issues(content: str) -> str:
-    """修复格式问题"""
+    """Fix formatting issues"""
     import re
     
-    # 修复常见的格式问题
+    # Fix common formatting issues
     fixes = [
-        # 修复空的或格式错误的标题
-        (r'#### 🚀 \*\*$', r'#### 🚀 **开发阶段**'),
-        (r'#### 🚀 第阶段：\*\*', r'#### 🚀 **第1阶段**：'),
-        (r'### 📋 (\d+)\. \*\*第\d+阶段', r'### 📋 \1. **第\1阶段'),
+        # Fix empty or erroneously formatted titles
+        (r'#### 🚀 \*\*$', r'#### 🚀 **Development Phase**'),
+        (r'#### 🚀 Phase：\*\*', r'#### 🚀 **Phase 1**：'),
+        (r'### 📋 (\d+)\. \*\*Phase \d+', r'### 📋 \1. **Phase \1'),
         
-        # 修复表格格式问题
+        # Fix table formatting issues
         (r'\n## 🎯 \| ([^|]+) \| ([^|]+) \| ([^|]+) \|', r'\n| \1 | \2 | \3 |'),
         (r'\n### 📋 (\d+)\. \*\*([^*]+)\*\*：', r'\n**\1. \2**：'),
         (r'\n### 📋 (\d+)\. \*\*([^*]+)\*\*$', r'\n**\1. \2**'),
         
-        # 修复多余的空行
+        # Fix redundant blank lines
         (r'\n{4,}', r'\n\n\n'),
         
-        # 修复不完整的段落结束
-        (r'##\n\n---', r'## 总结\n\n以上是完整的开发计划和技术方案。\n\n---'),
+        # Fix incomplete paragraph endings
+        (r'##\n\n---', r'## Summary\n\nThe above is a complete development plan and technical solution.\n\n---'),
     ]
     
     for pattern, replacement in fixes:
@@ -794,294 +794,294 @@ def fix_formatting_issues(content: str) -> str:
 
 def generate_development_plan(user_idea: str, reference_url: str = "") -> Tuple[str, str, str]:
     """
-    基于用户创意生成完整的产品开发计划和对应的AI编程助手提示词。
+    基于用户创意Generate完整的产品Development Plan和对应的AI Programming Assistant Prompts。
     
     Args:
-        user_idea (str): 用户的产品创意描述
-        reference_url (str): 可选的参考链接
+        user_idea (str): User's product idea description
+        reference_url (str): Optional reference link
         
     Returns:
-        Tuple[str, str, str]: 开发计划、AI编程提示词、临时文件路径
+        Tuple[str, str, str]: Development plan, AI coding prompts, temporary file path
     """
-    # 开始处理链条追踪
+    # Start processing chain tracking
     explanation_manager.start_processing()
     start_time = datetime.now()
     
-    # 步骤1: 验证输入
+    # Step 1: Validate input
     validation_start = datetime.now()
     is_valid, error_msg = validate_input(user_idea)
     validation_duration = (datetime.now() - validation_start).total_seconds()
     
     explanation_manager.add_processing_step(
         stage=ProcessingStage.INPUT_VALIDATION,
-        title="输入验证",
-        description="验证用户输入的创意描述是否符合要求",
+        title="Input Validation",
+        description="Validate whether user input idea description meets requirements",
         success=is_valid,
         details={
-            "输入长度": len(user_idea.strip()) if user_idea else 0,
-            "包含参考链接": bool(reference_url),
-            "验证结果": "通过" if is_valid else error_msg
+            "Input length": len(user_idea.strip()) if user_idea else 0,
+            "Contains reference link": bool(reference_url),
+            "Validation result": "Passed" if is_valid else error_msg
         },
         duration=validation_duration,
         quality_score=100 if is_valid else 0,
-        evidence=f"用户输入: '{user_idea[:50]}...' (长度: {len(user_idea.strip()) if user_idea else 0}字符)"
+        evidence=f"User Input: '{user_idea[:50]}...' (length: {len(user_idea.strip()) if user_idea else 0}characters)"
     )
     
     if not is_valid:
         return error_msg, "", None
     
-    # 步骤2: API密钥检查
+    # Step 2: API key check
     api_check_start = datetime.now()
     if not API_KEY:
         api_check_duration = (datetime.now() - api_check_start).total_seconds()
         explanation_manager.add_processing_step(
             stage=ProcessingStage.AI_GENERATION,
-            title="API密钥检查",
-            description="检查AI模型API密钥配置",
+            title="API Key Check",
+            description="Check AI model API key configuration",
             success=False,
-            details={"错误": "API密钥未配置"},
+            details={"Error": "API key not configured"},
             duration=api_check_duration,
             quality_score=0,
-            evidence="系统环境变量中未找到SILICONFLOW_API_KEY"
+            evidence="SILICONFLOW_API_KEY not found in system environment variables"
         )
         
         logger.error("API key not configured")
         error_msg = """
-## ❌ 配置错误：未设置API密钥
+## ❌ Configuration Error: API Key Not Set
 
-### 🔧 解决方法：
+### 🔧 Solution:
 
-1. **获取API密钥**：
+1. **Get API Key**：
    - 访问 [Silicon Flow](https://siliconflow.cn) 
-   - 注册账户并获取API密钥
+   - 注册账户并Get API Key
 
-2. **配置环境变量**：
+2. **Configure Environment Variables**：
    ```bash
    export SILICONFLOW_API_KEY=your_api_key_here
    ```
 
-3. **魔塔平台配置**：
-   - 在创空间设置中添加环境变量
-   - 变量名：`SILICONFLOW_API_KEY`
-   - 变量值：你的实际API密钥
+3. **ModelScope Platform Configuration**：
+   - Add environment variable in space settings
+   - Variable name:`SILICONFLOW_API_KEY`
+   - Variable value: your actual API key
 
-### 📋 配置完成后重启应用即可使用完整功能！
+### 📋 After configuration is complete, restart the application to use full functionality!
 
 ---
 
-**💡 提示**：API密钥是必填项，没有它就无法调用AI服务生成开发计划。
+**💡 Tip**：API key is required, without it you cannot call AI service to generate development plan.
 """
         return error_msg, "", None
     
-    # 步骤3: 获取外部知识库内容
+    # 步骤3: 获取外部Knowledge Base内容
     knowledge_start = datetime.now()
     retrieved_knowledge = fetch_external_knowledge(reference_url)
     knowledge_duration = (datetime.now() - knowledge_start).total_seconds()
     
     explanation_manager.add_processing_step(
         stage=ProcessingStage.KNOWLEDGE_RETRIEVAL,
-        title="外部知识获取",
-        description="从MCP服务获取外部参考知识",
-        success=bool(retrieved_knowledge and "成功获取" in retrieved_knowledge),
+        title="External Knowledge Retrieval",
+        description="从MCP服务获取外部Reference知识",
+        success=bool(retrieved_knowledge and "Success获取" in retrieved_knowledge),
         details={
-            "参考链接": reference_url or "无",
-            "MCP服务状态": get_mcp_status_display(),
-            "知识内容长度": len(retrieved_knowledge) if retrieved_knowledge else 0
+            "Reference Link": reference_url or "None",
+            "MCPService status": get_mcp_status_display(),
+            "Knowledge content length": len(retrieved_knowledge) if retrieved_knowledge else 0
         },
         duration=knowledge_duration,
         quality_score=80 if retrieved_knowledge else 50,
-        evidence=f"获取的知识内容: '{retrieved_knowledge[:100]}...' (长度: {len(retrieved_knowledge) if retrieved_knowledge else 0}字符)"
+        evidence=f"Retrieved knowledge content: '{retrieved_knowledge[:100]}...' (length: {len(retrieved_knowledge) if retrieved_knowledge else 0}characters)"
     )
     
-    # 获取当前日期并计算项目开始日期
+    # Get current date and calculate project start date
     current_date = datetime.now()
-    # 项目开始日期：下周一开始（给用户准备时间）
+    # Project start date: Start next Monday (give users preparation time)
     days_until_monday = (7 - current_date.weekday()) % 7
-    if days_until_monday == 0:  # 如果今天是周一，则下周一开始
+    if days_until_monday == 0:  # If today is Monday, start next Monday
         days_until_monday = 7
     project_start_date = current_date + timedelta(days=days_until_monday)
     project_start_str = project_start_date.strftime("%Y-%m-%d")
     current_year = current_date.year
     
-    # 构建系统提示词 - 防止虚假链接生成，强化编程提示词生成，增强视觉化内容，加强日期上下文
-    system_prompt = f"""你是一个资深技术项目经理，精通产品规划和 AI 编程助手（如 GitHub Copilot、ChatGPT Code）提示词撰写。
+    # Build system prompt - prevent fake link generation, strengthen programming prompt generation, enhance visual content, strengthen date context
+    system_prompt = f"""You are a senior technical project manager, proficient in product planning and AI programming assistant (such as GitHub Copilot, ChatGPT Code) prompt writing.
 
-📅 **当前时间上下文**：今天是 {current_date.strftime("%Y年%m月%d日")}，当前年份是 {current_year} 年。所有项目时间必须基于当前时间合理规划。
+📅 **Current time**: Today is {current_date.strftime("%d/%m/%Y")}, year {current_year}. All timelines must be based on the current date for realistic planning.
 
-🔴 重要要求：
-1. 当收到外部知识库参考时，你必须在开发计划中明确引用和融合这些信息
-2. 必须在开发计划的开头部分提及参考来源（如CSDN博客、GitHub项目等）
-3. 必须根据外部参考调整技术选型和实施建议
-4. 必须在相关章节中使用"参考XXX建议"等表述
-5. 开发阶段必须有明确编号（第1阶段、第2阶段等）
+🔴 Important Requirements:
+1. When receiving external knowledge base references, you must explicitly cite and integrate this information in the development plan
+2. Must mention reference sources (such as CSDN blog, GitHub project, etc.) at the beginning of the development plan
+3. Must adjust technology selection and implementation recommendations based on external references
+4. Must use expressions such as "Reference XXX suggestions" in relevant sections
+5. Development phases must have clear numbering (Phase 1, Phase 2, etc.)
 
-🚫 严禁行为（严格执行）：
-- **绝对不要编造任何虚假的链接或参考资料**
-- **禁止生成任何不存在的URL，包括但不限于：**
-  - ❌ https://medium.com/@username/... (用户名+数字ID格式)
-  - ❌ https://github.com/username/... (占位符用户名)
+🚫 Strictly Prohibited Behaviors (Strictly Enforced):
+- **Never fabricate any fake links or reference materials**
+- **Do not generate any non-existent URLs, including but not limited to:**
+  - ❌ https://medium.com/@username/... (username + numeric ID format)
+  - ❌ https://github.com/username/... (placeholder username)
   - ❌ https://blog.csdn.net/username/... 
-  - ❌ https://www.kdnuggets.com/年份/月份/... (虚构文章)
-  - ❌ https://example.com, xxx.com, test.com 等测试域名
-  - ❌ 任何以https0://开头的错误协议链接
-- **不要在"参考来源"部分添加任何链接，除非用户明确提供**
-- **不要使用"参考文献"、"延伸阅读"等标题添加虚假链接**
+  - ❌ https://www.kdnuggets.com/year/month/... (fictional article)
+  - ❌ https://example.com, xxx.com, test.com and other test domains
+  - ❌ any erroneous protocol links starting with https0://
+- **Do not add any links in the "Reference sources" section unless explicitly provided by the user**
+- **Do not use titles such as "References" or "Further Reading" to add fake links**
 
-✅ 正确做法：
-- 如果没有提供外部参考，**完全省略"参考来源"部分**
-- 只引用用户实际提供的参考链接（如果有的话）
-- 当外部知识不可用时，明确说明是基于最佳实践生成
-- 使用 "基于行业标准"、"参考常见架构"、"遵循最佳实践" 等表述
-- **开发计划应直接开始，不要虚构任何外部资源**
+✅ Correct Approach:
+- If no external references are provided, **completely omit the "Reference sources" section**
+- Only cite reference links actually provided by the user (if any)
+- When external knowledge is unavailable, clearly state that it is generated based on best practices
+- Use expressions such as "Based on industry standards", "Reference common architectures", "Follow best practices"
+- **Development plan should start directly, do not fabricate any external resources**
 
-📊 视觉化内容要求（新增）：
-- 必须在技术方案中包含架构图的Mermaid代码
-- 必须在开发计划中包含甘特图的Mermaid代码
-- 必须在功能模块中包含流程图的Mermaid代码
-- 必须包含技术栈对比表格
-- 必须包含项目里程碑时间表
+📊 Visual Content Requirements (New):
+- Must include Mermaid code for architecture diagrams in technical solution
+- Must include Mermaid code for Gantt charts in development plan
+- Must include Mermaid code for flowcharts in feature modules
+- Must include technology stack comparison table
+- Must include project milestone timeline
 
-🎯 Mermaid图表格式要求（严格遵循）：
+🎯 Mermaid Diagram Format Requirements (Strictly Follow):
 
-⚠️ **严格禁止错误格式**：
-- ❌ 绝对不要使用 `A[""文本""]` 格式（双重引号）
-- ❌ 绝对不要使用 `## 🎯` 等标题在图表内部
-- ❌ 绝对不要在节点名称中使用emoji符号
+⚠️ **Strictly Prohibit Erroneous Formats**:
+- ❌ Never use `A[""text""]` format (double quotes)
+- ❌ Never use titles like `## 🎯` inside diagrams
+- ❌ Never use emoji symbols in node names
 
-✅ **正确的Mermaid语法**：
+✅ **Correct Mermaid Syntax**:
 
-**架构图示例**：
+**Architecture Diagram Example**:
 ```mermaid
 flowchart TD
-    A["用户界面"] --> B["业务逻辑层"]
-    B --> C["数据访问层"]
-    C --> D["数据库"]
-    B --> E["外部API"]
-    F["缓存"] --> B
+    A["User Interface"] --> B["Business Logic Layer"]
+    B --> C["Data Access Layer"]
+    C --> D["Database"]
+    B --> E["External API"]
+    F["Cache"] --> B
 ```
 
-**流程图示例**：
+**Flowchart Example**:
 ```mermaid
 flowchart TD
-    Start([开始]) --> Input[用户输入]
-    Input --> Validate{{验证输入}}
-    Validate -->|有效| Process[处理数据]
-    Validate -->|无效| Error[显示错误]
-    Process --> Save[保存结果]
-    Save --> Success[成功提示]
+    Start([Start]) --> Input[User Input]
+    Input --> Validate{{Validate Input}}
+    Validate -->|Valid| Process[Process Data]
+    Validate -->|Invalid| Error[Display Error]
+    Process --> Save[Save Result]
+    Save --> Success[Success Message]
     Error --> Input
-    Success --> End([结束])
+    Success --> End([End])
 ```
 
-**甘特图示例（必须使用真实的项目开始日期）**：
+**Gantt Chart Example (Must Use Real Project Start Date)**:
 ```mermaid
 gantt
-    title 项目开发甘特图
+    title Project Development Gantt Chart
     dateFormat YYYY-MM-DD
     axisFormat %m-%d
     
-    section 需求分析
-    需求调研     :done, req1, {project_start_str}, 3d
-    需求整理     :done, req2, after req1, 4d
+    section Requirements Analysis
+    Requirements Research     :done, req1, {project_start_str}, 3d
+    Requirements Organization     :done, req2, after req1, 4d
     
-    section 系统设计
-    架构设计     :active, design1, after req2, 7d
-    UI设计       :design2, after design1, 5d
+    section System Design
+    Architecture Design     :active, design1, after req2, 7d
+    UI Design       :design2, after design1, 5d
     
-    section 开发实施
-    后端开发     :dev1, after design2, 14d
-    前端开发     :dev2, after design2, 14d
-    集成测试     :test1, after dev1, 7d
+    section Development Implementation
+    Backend Development     :dev1, after design2, 14d
+    Frontend Development     :dev2, after design2, 14d
+    Integration Testing     :test1, after dev1, 7d
     
-    section 部署上线
-    部署准备     :deploy1, after test1, 3d
-    正式上线     :deploy2, after deploy1, 2d
+    section Deployment and Launch
+    Deployment Preparation     :deploy1, after test1, 3d
+    Official Launch     :deploy2, after deploy1, 2d
 ```
 
-⚠️ **日期生成规则**：
-- 项目开始日期：{project_start_str}（下周一开始）
-- 所有日期必须基于 {current_year} 年及以后
-- 严禁使用 2024 年以前的日期
-- 里程碑日期必须与甘特图保持一致
+⚠️ **Date Generation Rules**:
+- Project start date:{project_start_str}(Starting next Monday)
+- All dates must be based on {current_year} and later
+- Strictly prohibit using dates before 2024
+- Milestone dates must be consistent with Gantt chart
 
-🎯 必须严格按照Mermaid语法规范生成图表，不能有格式错误
+🎯 Must strictly follow Mermaid syntax specifications to generate diagrams, no format errors allowed
 
-🎯 AI编程提示词格式要求（重要）：
-- 必须在开发计划后生成专门的"# AI编程助手提示词"部分
-- 每个功能模块必须有一个专门的AI编程提示词
-- 每个提示词必须使用```代码块格式，方便复制
-- 提示词内容要基于具体项目功能，不要使用通用模板
-- 提示词要详细、具体、可直接用于AI编程工具
-- 必须包含完整的上下文和具体要求
+🎯 AI Coding Prompts Format Requirements (Important):
+- Must generate a dedicated "# AI Programming Assistant Prompts" section after the development plan
+- Each feature module must have a dedicated AI coding prompt
+- Each prompt must use ``` code block format for easy copying
+- Prompt content should be based on specific project features, do not use generic templates
+- Prompts should be detailed, specific, and directly usable for AI programming tools
+- Must include complete context and specific requirements
 
-🔧 提示词结构要求：
-每个提示词使用以下格式：
+🔧 Prompt Structure Requirements:
+Each prompt uses the following format:
 
-## [功能名称]开发提示词
+## [Feature Name] Development Prompt
 
 ```
-请为[具体项目名称]开发[具体功能描述]。
+Please develop [specific feature description] for [specific project name].
 
-项目背景：
-[基于开发计划的项目背景]
+Project Background:
+[Project background based on development plan]
 
-功能要求：
-1. [具体要求1]
-2. [具体要求2]
+Feature Requirements:
+1. [Specific requirement 1]
+2. [Specific requirement 2]
 ...
 
-技术约束：
-- 使用[具体技术栈]
-- 遵循[具体规范]
-- 实现[具体性能要求]
+Technical Constraints:
+- Use [specific technology stack]
+- Follow [specific specifications]
+- Implement [specific performance requirements]
 
-输出要求：
-- 完整可运行代码
-- 详细注释说明
-- 错误处理机制
-- 测试用例
+Output Requirements:
+- Complete runnable code
+- Detailed comments
+- Error handling mechanism
+- Test cases
 ```
 
-请严格按照此格式生成个性化的编程提示词，确保每个提示词都基于具体项目需求。
+Please strictly follow this format to generate personalized programming prompts, ensuring each prompt is based on specific project requirements.
 
-格式要求：先输出开发计划，然后输出编程提示词部分。"""
+Format requirements: Output development plan first, then output programming prompt section."""
 
-    # 构建用户提示词
-    user_prompt = f"""产品创意：{user_idea}"""
+    # Build user prompt
+    user_prompt = f"""Product Idea：{user_idea}"""
     
-    # 如果成功获取到外部知识，则注入到提示词中
-    if retrieved_knowledge and not any(keyword in retrieved_knowledge for keyword in ["❌", "⚠️", "处理说明", "暂时不可用"]):
+    # If external knowledge is successfully retrieved, inject it into the prompt
+    if retrieved_knowledge and not any(keyword in retrieved_knowledge for keyword in ["❌", "⚠️", "Processing note", "temporarily unavailable"]):
         user_prompt += f"""
 
-# 外部知识库参考
+# External Knowledge Base Reference
 {retrieved_knowledge}
 
-请基于上述外部知识库参考和产品创意生成："""
+请基于上述External Knowledge Base Reference和Product IdeaGenerate："""
     else:
         user_prompt += """
 
-请生成："""
+Please generate:"""
     
     user_prompt += """
-1. 详细的开发计划（包含产品概述、技术方案、开发计划、部署方案、推广策略等）
-2. 每个功能模块对应的AI编程助手提示词
+1. Detailed development plan (including product overview, technical solution, development plan, deployment plan, promotion strategy, etc.)
+2. AI programming assistant prompts corresponding to each feature module
 
-确保提示词具体、可操作，能直接用于AI编程工具。"""
+Ensure prompts are specific, actionable, and can be directly used for AI programming tools."""
 
     try:
-        logger.info("🚀 开始调用AI API生成开发计划...")
+        logger.info("🚀 Starting to call AI API to generate development plan...")
         
-        # 步骤3: AI生成准备
+        # Step 3: AI generation preparation
         ai_prep_start = datetime.now()
         
-        # 构建请求数据
+        # Build request data
         request_data = {
             "model": "Qwen/Qwen2.5-72B-Instruct",
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-            "max_tokens": 4096,  # 修复：API限制最大4096 tokens
+            "max_tokens": 4096,  # Fix: API limit maximum 4096 tokens
             "temperature": 0.7
         }
         
@@ -1089,196 +1089,196 @@ gantt
         
         explanation_manager.add_processing_step(
             stage=ProcessingStage.AI_GENERATION,
-            title="AI请求准备",
-            description="构建AI模型请求参数和提示词",
+            title="AI Request Preparation",
+            description="Build AI model request parameters and prompt",
             success=True,
             details={
-                "AI模型": request_data['model'],
-                "系统提示词长度": f"{len(system_prompt)} 字符",
-                "用户提示词长度": f"{len(user_prompt)} 字符",
-                "最大Token数": request_data['max_tokens'],
-                "温度参数": request_data['temperature']
+                "AI Model": request_data['model'],
+                "System prompt length": f"{len(system_prompt)} characters",
+                "User prompt length": f"{len(user_prompt)} characters",
+                "Maximum tokens": request_data['max_tokens'],
+                "Temperature parameter": request_data['temperature']
             },
             duration=ai_prep_duration,
             quality_score=95,
-            evidence=f"准备调用 {request_data['model']} 模型，提示词总长度: {len(system_prompt + user_prompt)} 字符"
+            evidence=f"Preparing to call {request_data['model']} model, total prompt length: {len(system_prompt + user_prompt)} characters"
         )
         
-        # 记录请求信息（不包含完整提示词以避免日志过长）
-        logger.info(f"📊 API请求模型: {request_data['model']}")
-        logger.info(f"📏 系统提示词长度: {len(system_prompt)} 字符")
-        logger.info(f"📏 用户提示词长度: {len(user_prompt)} 字符")
+        # Log request info (excluding full prompt to avoid excessive logging)
+        logger.info(f"📊 API request model: {request_data['model']}")
+        logger.info(f"📏 System prompt length: {len(system_prompt)} characters")
+        logger.info(f"📏 User prompt length: {len(user_prompt)} characters")
         
-        # 步骤4: AI API调用
+        # Step 4: AI API call
         api_call_start = datetime.now()
-        logger.info(f"🌐 正在调用API: {API_URL}")
+        logger.info(f"🌐 Calling API: {API_URL}")
         
         response = requests.post(
             API_URL,
             headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
             json=request_data,
-            timeout=300  # 优化：生成方案超时时间为300秒（5分钟）
+            timeout=300  # Optimization: Timeout for plan generation is 300 s (5 minutes)
         )
         
         api_call_duration = (datetime.now() - api_call_start).total_seconds()
         
-        logger.info(f"📈 API响应状态码: {response.status_code}")
-        logger.info(f"⏱️ API调用耗时: {api_call_duration:.2f}秒")
+        logger.info(f"📈 API response status code: {response.status_code}")
+        logger.info(f"⏱️ API call duration: {api_call_duration:.2f}s")
         
         if response.status_code == 200:
             content = response.json().get("choices", [{}])[0].get("message", {}).get("content", "")
             
             content_length = len(content) if content else 0
-            logger.info(f"📝 生成内容长度: {content_length} 字符")
+            logger.info(f"📝 Generated content length: {content_length} characters")
             
             explanation_manager.add_processing_step(
                 stage=ProcessingStage.AI_GENERATION,
-                title="AI内容生成",
-                description="AI模型成功生成开发计划内容",
+                title="AI Content Generation",
+                description="AI ModelSuccessfully generated Development Plan内容",
                 success=bool(content),
                 details={
-                    "响应状态": f"HTTP {response.status_code}",
-                    "生成内容长度": f"{content_length} 字符",
-                    "API调用耗时": f"{api_call_duration:.2f}秒",
-                    "平均生成速度": f"{content_length / api_call_duration:.1f} 字符/秒" if api_call_duration > 0 else "N/A"
+                    "Response status": f"HTTP {response.status_code}",
+                    "Generated content length": f"{content_length} characters",
+                    "API call duration": f"{api_call_duration:.2f}s",
+                    "Average generation speed": f"{content_length / api_call_duration:.1f} characters/s" if api_call_duration > 0 else "N/A"
                 },
                 duration=api_call_duration,
                 quality_score=90 if content_length > 1000 else 70,
-                evidence=f"成功生成 {content_length} 字符的开发计划内容，包含技术方案和编程提示词"
+                evidence=f"Successfully generated {content_length} characters of development plan content, including technical solution and programming prompts"
             )
             
             if content:
-                # 步骤5: 内容后处理
+                # Step 5: Content post-processing
                 postprocess_start = datetime.now()
                 
-                # 后处理：确保内容结构化
+                # Post-processing: Ensure content is structured
                 final_plan_text = format_response(content)
                 
-                # 应用内容验证和修复
+                # Apply content validation and fixing
                 final_plan_text = validate_and_fix_content(final_plan_text)
                 
                 postprocess_duration = (datetime.now() - postprocess_start).total_seconds()
                 
                 explanation_manager.add_processing_step(
                     stage=ProcessingStage.CONTENT_FORMATTING,
-                    title="内容后处理",
-                    description="格式化和验证生成的内容",
+                    title="Content Post-processing",
+                    description="Format and validate generated content",
                     success=True,
                     details={
-                        "格式化处理": "Markdown结构优化",
-                        "内容验证": "Mermaid语法修复, 链接检查",
-                        "最终内容长度": f"{len(final_plan_text)} 字符",
-                        "处理耗时": f"{postprocess_duration:.2f}秒"
+                        "Formatting processing": "Markdown structure optimization",
+                        "Content validation": "Mermaid syntax fix, link check",
+                        "Final content length": f"{len(final_plan_text)} characters",
+                        "Processing duration": f"{postprocess_duration:.2f}s"
                     },
                     duration=postprocess_duration,
                     quality_score=85,
-                    evidence=f"完成内容后处理，最终输出 {len(final_plan_text)} 字符的完整开发计划"
+                    evidence=f"CompletedContent Post-processing，最终输出 {len(final_plan_text)} characters of complete development plan"
                 )
                 
-                # 创建临时文件
+                # Create temporary file
                 temp_file = create_temp_markdown_file(final_plan_text)
                 
-                # 如果临时文件创建失败，使用None避免Gradio权限错误
+                # If temporary file creation fails, use None to avoid Gradio permission error
                 if not temp_file:
                     temp_file = None
                 
-                # 总处理时间
+                # Total processing time
                 total_duration = (datetime.now() - start_time).total_seconds()
-                logger.info(f"🎉 开发计划生成完成，总耗时: {total_duration:.2f}秒")
+                logger.info(f"🎉 Development plan generation completed, total duration: {total_duration:.2f}s")
                 
                 return final_plan_text, extract_prompts_section(final_plan_text), temp_file
             else:
                 explanation_manager.add_processing_step(
                     stage=ProcessingStage.AI_GENERATION,
-                    title="AI生成失败",
-                    description="AI模型返回空内容",
+                    title="AI Generation Failed",
+                    description="AI Model返回空内容",
                     success=False,
                     details={
-                        "响应状态": f"HTTP {response.status_code}",
-                        "错误原因": "AI返回空内容"
+                        "Response status": f"HTTP {response.status_code}",
+                        "Error reason": "AI returned empty content"
                     },
                     duration=api_call_duration,
                     quality_score=0,
-                    evidence="AI API调用成功但返回空的内容"
+                    evidence="AI API call succeeded but returned empty content"
                 )
                 
                 logger.error("API returned empty content")
-                return "❌ AI返回空内容，请稍后重试", "", None
+                return "❌ AI returned empty content, please try again later", "", None
         else:
-            # 记录详细的错误信息
+            # Log detailed error information
             logger.error(f"API request failed with status {response.status_code}")
             try:
                 error_detail = response.json()
-                logger.error(f"API错误详情: {error_detail}")
-                error_message = error_detail.get('message', '未知错误')
+                logger.error(f"API error details: {error_detail}")
+                error_message = error_detail.get('message', 'Unknown error')
                 error_code = error_detail.get('code', '')
                 
                 explanation_manager.add_processing_step(
                     stage=ProcessingStage.AI_GENERATION,
-                    title="AI API调用失败",
-                    description="AI模型API请求失败",
+                    title="AI API Call Failed",
+                    description="AI model API request failed",
                     success=False,
                     details={
-                        "HTTP状态码": response.status_code,
-                        "错误代码": error_code,
-                        "错误消息": error_message
+                        "HTTP status code": response.status_code,
+                        "Error code": error_code,
+                        "Error message": error_message
                     },
                     duration=api_call_duration,
                     quality_score=0,
-                    evidence=f"API返回错误: HTTP {response.status_code} - {error_message}"
+                    evidence=f"API returned error: HTTP {response.status_code} - {error_message}"
                 )
                 
-                return f"❌ API请求失败: HTTP {response.status_code} (错误代码: {error_code}) - {error_message}", "", None
+                return f"❌ API request failed: HTTP {response.status_code} (Error code: {error_code}) - {error_message}", "", None
             except:
-                logger.error(f"API响应内容: {response.text[:500]}")
+                logger.error(f"API response content: {response.text[:500]}")
                 
                 explanation_manager.add_processing_step(
                     stage=ProcessingStage.AI_GENERATION,
-                    title="AI API调用失败",
-                    description="AI模型API请求失败，无法解析错误信息",
+                    title="AI API Call Failed",
+                    description="AI model API request failed，Unable to parse error information",
                     success=False,
                     details={
-                        "HTTP状态码": response.status_code,
-                        "响应内容": response.text[:200]
+                        "HTTP status code": response.status_code,
+                        "Response content": response.text[:200]
                     },
                     duration=api_call_duration,
                     quality_score=0,
-                    evidence=f"API请求失败，状态码: {response.status_code}"
+                    evidence=f"API request failed，Status码: {response.status_code}"
                 )
                 
-                return f"❌ API请求失败: HTTP {response.status_code} - {response.text[:200]}", "", None
+                return f"❌ API request failed: HTTP {response.status_code} - {response.text[:200]}", "", None
             
     except requests.exceptions.Timeout:
         logger.error("API request timeout")
-        return "❌ API请求超时，请稍后重试", "", None
+        return "❌ API request timeout, please try again later", "", None
     except requests.exceptions.ConnectionError:
         logger.error("API connection failed")
-        return "❌ 网络连接失败，请检查网络设置", "", None
+        return "❌ Network connection failed, please check network settings", "", None
     except Exception as e:
         logger.error(f"Unexpected error: {str(e)}")
-        return f"❌ 处理错误: {str(e)}", "", None
+        return f"❌ Processing error: {str(e)}", "", None
 
 def extract_prompts_section(content: str) -> str:
-    """从完整内容中提取AI编程提示词部分"""
+    """Extract AI coding prompts section from complete content"""
     lines = content.split('\n')
     prompts_section = []
     in_prompts_section = False
     
     for line in lines:
-        if any(keyword in line for keyword in ['编程提示词', '编程助手', 'Prompt', 'AI助手']):
+        if any(keyword in line for keyword in ['Programming Prompts', 'Programming assistant', 'Prompt', 'AI assistant']):
             in_prompts_section = True
         if in_prompts_section:
             prompts_section.append(line)
     
-    return '\n'.join(prompts_section) if prompts_section else "未找到编程提示词部分"
+    return '\n'.join(prompts_section) if prompts_section else "Not找到Programming Prompts部分"
 
 def create_temp_markdown_file(content: str) -> str:
-    """创建临时markdown文件"""
+    """Create temporary markdown file"""
     try:
         import tempfile
         import os
         
-        # 创建临时文件，使用更安全的方法
+        # Create temporary file using safer method
         with tempfile.NamedTemporaryFile(
             mode='w', 
             suffix='.md', 
@@ -1288,45 +1288,45 @@ def create_temp_markdown_file(content: str) -> str:
             temp_file.write(content)
             temp_file_path = temp_file.name
         
-        # 验证文件是否创建成功
+        # Verify if file was created successfully
         if os.path.exists(temp_file_path):
-            logger.info(f"✅ 成功创建临时文件: {temp_file_path}")
+            logger.info(f"✅ Successfully created temporary file: {temp_file_path}")
             return temp_file_path
         else:
-            logger.warning("⚠️ 临时文件创建后不存在")
+            logger.warning("⚠️ Temporary file does not exist after creation")
             return ""
             
     except PermissionError as e:
-        logger.error(f"❌ 权限错误，无法创建临时文件: {e}")
+        logger.error(f"❌ Permission error, unable to create temporary file: {e}")
         return ""
     except Exception as e:
-        logger.error(f"❌ 创建临时文件失败: {e}")
+        logger.error(f"❌ Failed to create temporary file: {e}")
         return ""
 
 def enable_plan_editing(plan_content: str) -> Tuple[str, str]:
-    """启用方案编辑功能"""
+    """Enable plan editing functionality"""
     try:
-        # 解析方案内容
+        # Parse plan content
         sections = plan_editor.parse_plan_content(plan_content)
         editable_sections = plan_editor.get_editable_sections()
         
-        # 生成编辑界面HTML
+        # Generate edit interface HTML
         edit_interface = generate_edit_interface(editable_sections)
         
-        # 生成编辑摘要
+        # Generate edit summary
         summary = plan_editor.get_edit_summary()
         edit_summary = f"""
-## 📝 方案编辑模式已启用
+## 📝 Plan Edit Mode Enabled
 
-**📊 编辑统计**：
-- 总段落数：{summary['total_sections']}
-- 可编辑段落：{summary['editable_sections']}
-- 已编辑段落：{summary['edited_sections']}
+**📊 Edit Statistics**：
+- Total sections：{summary['total_sections']}
+- Editable sections：{summary['editable_sections']}
+- Already edited sections：{summary['edited_sections']}
 
-**💡 编辑说明**：
-- 点击下方段落可进行编辑
-- 系统会自动保存编辑历史
-- 可随时恢复到原始版本
+**💡 Editing Instructions**：
+- Click on sections below to edit
+- System will automatically save edit history
+- Can restore to original version anytime
 
 ---
 """
@@ -1334,16 +1334,16 @@ def enable_plan_editing(plan_content: str) -> Tuple[str, str]:
         return edit_interface, edit_summary
         
     except Exception as e:
-        logger.error(f"启用编辑失败: {str(e)}")
-        return "", f"❌ 启用编辑失败: {str(e)}"
+        logger.error(f"Failed to enable editing: {str(e)}")
+        return "", f"❌ Failed to enable editing: {str(e)}"
 
 def generate_edit_interface(editable_sections: List[Dict]) -> str:
-    """生成编辑界面HTML"""
+    """Generate edit interface HTML"""
     interface_html = """
 <div class="plan-editor-container">
     <div class="editor-header">
-        <h3>📝 分段编辑器</h3>
-        <p>点击任意段落进行编辑，系统会自动保存您的更改</p>
+        <h3>📝 Section Editor</h3>
+        <p>Click any section to edit, system will automatically save your changes</p>
     </div>
     
     <div class="sections-container">
@@ -1356,7 +1356,7 @@ def generate_edit_interface(editable_sections: List[Dict]) -> str:
                 <span class="section-type">{get_section_type_emoji(section['type'])}</span>
                 <span class="section-title">{section['title']}</span>
                 <button class="edit-section-btn" onclick="editSection('{section['id']}')">
-                    ✏️ 编辑
+                    ✏️ Edit
                 </button>
             </div>
             
@@ -1373,10 +1373,10 @@ def generate_edit_interface(editable_sections: List[Dict]) -> str:
     
     <div class="editor-actions">
         <button class="apply-changes-btn" onclick="applyAllChanges()">
-            ✅ 应用所有更改
+            ✅ Apply All Changes
         </button>
         <button class="reset-changes-btn" onclick="resetAllChanges()">
-            🔄 重置所有更改
+            🔄 Reset All Changes
         </button>
     </div>
 </div>
@@ -1390,7 +1390,7 @@ function editSection(sectionId) {
     // 检测当前主题
     const isDark = document.documentElement.classList.contains('dark');
     
-    // 创建编辑对话框
+    // 创建Edit对话框
     const editDialog = document.createElement('div');
     editDialog.style.cssText = `
         position: fixed;
@@ -1417,7 +1417,7 @@ function editSection(sectionId) {
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
         ">
             <h3 style="margin-bottom: 1rem; color: ${isDark ? '#f7fafc' : '#2d3748'};">
-                ✏️ 编辑段落 - ${type}
+                ✏️ Edit Section - ${type}
             </h3>
             <textarea
                 id="section-editor-${sectionId}"
@@ -1434,10 +1434,10 @@ function editSection(sectionId) {
                     background: ${isDark ? '#1a202c' : 'white'};
                     color: ${isDark ? '#f7fafc' : '#2d3748'};
                 "
-                placeholder="在此编辑段落内容..."
+                placeholder="在此Edit Section内容..."
             >${content}</textarea>
             <div style="margin-top: 1rem;">
-                <label style="display: block; margin-bottom: 0.5rem;">编辑说明 (可选):</label>
+                <label style="display: block; margin-bottom: 0.5rem;">Editing Instructions (Optional):</label>
                 <input
                     type="text"
                     id="edit-comment-${sectionId}"
@@ -1449,7 +1449,7 @@ function editSection(sectionId) {
                         background: ${isDark ? '#1a202c' : 'white'};
                         color: ${isDark ? '#f7fafc' : '#2d3748'};
                     "
-                    placeholder="简要说明您的更改..."
+                    placeholder="Briefly describe your changes..."
                 />
             </div>
             <div style="margin-top: 1.5rem; display: flex; gap: 1rem; justify-content: flex-end;">
@@ -1463,7 +1463,7 @@ function editSection(sectionId) {
                         border-radius: 0.5rem;
                         cursor: pointer;
                     "
-                >取消</button>
+                >Cancel</button>
                 <button
                     onclick="saveSectionEdit('${sectionId}')"
                     style="
@@ -1474,7 +1474,7 @@ function editSection(sectionId) {
                         border-radius: 0.5rem;
                         cursor: pointer;
                     "
-                >保存</button>
+                >Save</button>
             </div>
         </div>
     `;
@@ -1482,7 +1482,7 @@ function editSection(sectionId) {
     editDialog.className = 'edit-dialog-overlay';
     document.body.appendChild(editDialog);
     
-    // ESC键关闭
+    // Close with ESC key
     const escapeHandler = (e) => {
         if (e.key === 'Escape') {
             document.body.removeChild(editDialog);
@@ -1491,7 +1491,7 @@ function editSection(sectionId) {
     };
     document.addEventListener('keydown', escapeHandler);
     
-    // 点击外部关闭
+    // Click outside to close
     editDialog.addEventListener('click', (e) => {
         if (e.target === editDialog) {
             document.body.removeChild(editDialog);
@@ -1526,13 +1526,13 @@ function saveSectionEdit(sectionId) {
     // 关闭对话框
     document.body.removeChild(document.querySelector('.edit-dialog-overlay'));
     
-    // 更新预览
+    // 更新Preview
     const section = document.querySelector(`[data-section-id="${sectionId}"]`);
     const preview = section.querySelector('.preview-content');
     preview.textContent = newContent.substring(0, 100) + '...';
     
-    // 显示保存成功提示
-    showNotification('✅ 段落已保存', 'success');
+    // 显示SaveSuccess Message
+    showNotification('✅ 段落AlreadySave', 'success');
 }
 
 function showNotification(message, type = 'info') {
@@ -1579,7 +1579,7 @@ document.head.appendChild(style);
     return interface_html
 
 def _html_escape(text: str) -> str:
-    """HTML转义函数"""
+    """HTML escape函数"""
     import html
     return html.escape(text)
 
@@ -1603,34 +1603,34 @@ def update_section_content(section_id: str, new_content: str, comment: str) -> s
             # 获取更新后的完整内容
             updated_content = plan_editor.get_modified_content()
             
-            # 格式化并返回
+            # Format化并返回
             formatted_content = format_response(updated_content)
             
-            logger.info(f"段落 {section_id} 更新成功")
+            logger.info(f"段落 {section_id} 更新Success")
             return formatted_content
         else:
-            logger.error(f"段落 {section_id} 更新失败")
-            return "❌ 更新失败"
+            logger.error(f"段落 {section_id} 更新Failed")
+            return "❌ 更新Failed"
             
     except Exception as e:
-        logger.error(f"更新段落内容失败: {str(e)}")
-        return f"❌ 更新失败: {str(e)}"
+        logger.error(f"更新段落内容Failed: {str(e)}")
+        return f"❌ 更新Failed: {str(e)}"
 
 def get_edit_history() -> str:
-    """获取编辑历史"""
+    """Get edit history"""
     try:
         history = plan_editor.get_edit_history()
         
         if not history:
-            return "暂无编辑历史"
+            return "暂NoneEdit History"
         
         history_html = """
 <div class="edit-history">
-    <h3>📜 编辑历史</h3>
+    <h3>📜 Edit History</h3>
     <div class="history-list">
 """
         
-        for i, edit in enumerate(reversed(history[-10:]), 1):  # 显示最近10次编辑
+        for i, edit in enumerate(reversed(history[-10:]), 1):  # 显示最近10次Edit
             timestamp = datetime.fromisoformat(edit['timestamp']).strftime('%Y-%m-%d %H:%M:%S')
             history_html += f"""
             <div class="history-item">
@@ -1639,7 +1639,7 @@ def get_edit_history() -> str:
                     <span class="history-time">{timestamp}</span>
                     <span class="history-section">段落: {edit['section_id']}</span>
                 </div>
-                <div class="history-comment">{edit['user_comment'] or '无说明'}</div>
+                <div class="history-comment">{edit['user_comment'] or 'None说明'}</div>
             </div>
 """
         
@@ -1651,24 +1651,24 @@ def get_edit_history() -> str:
         return history_html
         
     except Exception as e:
-        logger.error(f"获取编辑历史失败: {str(e)}")
-        return f"❌ 获取编辑历史失败: {str(e)}"
+        logger.error(f"获取Edit HistoryFailed: {str(e)}")
+        return f"❌ 获取Edit HistoryFailed: {str(e)}"
 
 def reset_plan_edits() -> str:
-    """重置所有编辑"""
+    """Reset所有Edit"""
     try:
         plan_editor.reset_to_original()
-        logger.info("已重置所有编辑")
-        return "✅ 已重置到原始版本"
+        logger.info("AlreadyReset所有Edit")
+        return "✅ AlreadyReset到原始Version"
     except Exception as e:
-        logger.error(f"重置失败: {str(e)}")
-        return f"❌ 重置失败: {str(e)}"
+        logger.error(f"ResetFailed: {str(e)}")
+        return f"❌ ResetFailed: {str(e)}"
 
 def fix_links_for_new_window(content: str) -> str:
     """修复所有链接为新窗口打开，解决魔塔平台链接问题"""
     import re
     
-    # 匹配所有markdown链接格式 [text](url)
+    # 匹配所有markdown链接Format [text](url)
     def replace_markdown_link(match):
         text = match.group(1)
         url = match.group(2)
@@ -1691,36 +1691,36 @@ def fix_links_for_new_window(content: str) -> str:
     return content
 
 def format_response(content: str) -> str:
-    """格式化AI回复，美化显示并保持原始AI生成的提示词"""
+    """Format化AI回复，美化显示并保持原始AIGenerate的Prompt"""
     
     # 修复所有链接为新窗口打开
     content = fix_links_for_new_window(content)
     
-    # 添加时间戳和格式化标题
+    # 添加时间戳和Format化标题
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     
-    # 分割开发计划和AI编程提示词
-    parts = content.split('# AI编程助手提示词')
+    # 分割Development Plan和AI Coding Prompts
+    parts = content.split('# AI Programming Assistant Prompts')
     
     if len(parts) >= 2:
-        # 有明确的AI编程提示词部分
+        # 有明确的AI Coding Prompts部分
         plan_content = parts[0].strip()
-        prompts_content = '# AI编程助手提示词' + parts[1]
+        prompts_content = '# AI Programming Assistant Prompts' + parts[1]
         
-        # 美化AI编程提示词部分
+        # 美化AI Coding Prompts部分
         enhanced_prompts = enhance_prompts_display(prompts_content)
         
         formatted_content = f"""
 <div class="plan-header">
 
-# 🚀 AI生成的开发计划
+# 🚀 AI-Generated Development Plan
 
 <div class="meta-info">
 
-**⏰ 生成时间：** {timestamp}  
-**🤖 AI模型：** Qwen2.5-72B-Instruct  
-**💡 基于用户创意智能分析生成**  
-**🔗 Agent应用MCP服务增强**
+**⏰ Generation Time：** {timestamp}  
+**🤖 AI Model：** Qwen2.5-72B-Instruct  
+**💡 基于用户创意Intelligent AnalysisGenerate**  
+**🔗 AgentApplyMCP Service Enhancement**
 
 </div>
 
@@ -1739,14 +1739,14 @@ def format_response(content: str) -> str:
         formatted_content = f"""
 <div class="plan-header">
 
-# 🚀 AI生成的开发计划
+# 🚀 AI-Generated Development Plan
 
 <div class="meta-info">
 
-**⏰ 生成时间：** {timestamp}  
-**🤖 AI模型：** Qwen2.5-72B-Instruct  
-**💡 基于用户创意智能分析生成**  
-**🔗 Agent应用MCP服务增强**
+**⏰ Generation Time：** {timestamp}  
+**🤖 AI Model：** Qwen2.5-72B-Instruct  
+**💡 基于用户创意Intelligent AnalysisGenerate**  
+**🔗 AgentApplyMCP Service Enhancement**
 
 </div>
 
@@ -1760,7 +1760,7 @@ def format_response(content: str) -> str:
     return formatted_content
 
 def enhance_prompts_display(prompts_content: str) -> str:
-    """简化AI编程提示词显示"""
+    """简化AI Coding Prompts显示"""
     lines = prompts_content.split('\n')
     enhanced_lines = []
     in_code_block = False
@@ -1769,17 +1769,17 @@ def enhance_prompts_display(prompts_content: str) -> str:
         stripped = line.strip()
         
         # 处理标题
-        if stripped.startswith('# AI编程助手提示词'):
+        if stripped.startswith('# AI Programming Assistant Prompts'):
             enhanced_lines.append('')
             enhanced_lines.append('<div class="prompts-highlight">')
             enhanced_lines.append('')
-            enhanced_lines.append('# 🤖 AI编程助手提示词')
+            enhanced_lines.append('# 🤖 AI Programming Assistant Prompts')
             enhanced_lines.append('')
-            enhanced_lines.append('> 💡 **使用说明**：以下提示词基于您的项目需求定制生成，可直接复制到 GitHub Copilot、ChatGPT、Claude 等AI编程工具中使用')
+            enhanced_lines.append('> 💡 **User Guide**：以下Prompt基于您的项目需求定制Generate，可直接复制到 GitHub Copilot、ChatGPT、Claude 等AI编程工具中使用')
             enhanced_lines.append('')
             continue
             
-        # 处理二级标题（功能模块）
+        # 处理二级标题（Feature Module）
         if stripped.startswith('## ') and not in_code_block:
             title = stripped[3:].strip()
             enhanced_lines.append('')
@@ -1787,14 +1787,14 @@ def enhance_prompts_display(prompts_content: str) -> str:
             enhanced_lines.append('')
             continue
             
-        # 处理代码块开始
+        # 处理代码块Start
         if stripped.startswith('```') and not in_code_block:
             in_code_block = True
             enhanced_lines.append('')
             enhanced_lines.append('```')
             continue
             
-        # 处理代码块结束
+        # 处理代码块End
         if stripped.startswith('```') and in_code_block:
             in_code_block = False
             enhanced_lines.append('```')
@@ -1804,38 +1804,38 @@ def enhance_prompts_display(prompts_content: str) -> str:
         # 其他内容直接添加
         enhanced_lines.append(line)
     
-    # 结束高亮区域
+    # End高亮区域
     enhanced_lines.append('')
     enhanced_lines.append('</div>')
     
     return '\n'.join(enhanced_lines)
 
 def extract_prompts_section(content: str) -> str:
-    """从完整内容中提取AI编程提示词部分"""
-    # 分割内容，查找AI编程提示词部分
-    parts = content.split('# AI编程助手提示词')
+    """Extract AI coding prompts section from complete content"""
+    # 分割内容，查找AI Coding Prompts部分
+    parts = content.split('# AI Programming Assistant Prompts')
     
     if len(parts) >= 2:
-        prompts_content = '# AI编程助手提示词' + parts[1]
-        # 清理和格式化提示词内容，移除HTML标签以便复制
+        prompts_content = '# AI Programming Assistant Prompts' + parts[1]
+        # 清理和Format化Prompt内容，移除HTML标签以便复制
         clean_prompts = clean_prompts_for_copy(prompts_content)
         return clean_prompts
     else:
-        # 如果没有找到明确的提示词部分，尝试其他关键词
+        # 如果没有找到明确的Prompt部分，尝试其他关键词
         lines = content.split('\n')
         prompts_section = []
         in_prompts_section = False
         
         for line in lines:
-            if any(keyword in line for keyword in ['编程提示词', '编程助手', 'Prompt', 'AI助手']):
+            if any(keyword in line for keyword in ['Programming Prompts', 'Programming assistant', 'Prompt', 'AI assistant']):
                 in_prompts_section = True
             if in_prompts_section:
                 prompts_section.append(line)
         
-        return '\n'.join(prompts_section) if prompts_section else "未找到编程提示词部分"
+        return '\n'.join(prompts_section) if prompts_section else "Not找到Programming Prompts部分"
 
 def clean_prompts_for_copy(prompts_content: str) -> str:
-    """清理提示词内容，移除HTML标签，优化复制体验"""
+    """清理Prompt内容，移除HTML标签，优化复制体验"""
     import re
     
     # 移除HTML标签
@@ -1854,7 +1854,7 @@ def clean_prompts_for_copy(prompts_content: str) -> str:
     
     return '\n'.join(cleaned_lines)
 
-# 删除多余的旧代码，这里应该是enhance_markdown_structure函数
+# 删除多余的旧代码，这里应该Yesenhance_markdown_structure函数
 def enhance_markdown_structure(content: str) -> str:
     """增强Markdown结构，添加视觉亮点和层级"""
     lines = content.split('\n')
@@ -1865,7 +1865,7 @@ def enhance_markdown_structure(content: str) -> str:
         
         # 增强一级标题
         if stripped and not stripped.startswith('#') and len(stripped) < 50 and '：' not in stripped and '.' not in stripped[:5]:
-            if any(keyword in stripped for keyword in ['产品概述', '技术方案', '开发计划', '部署方案', '推广策略', 'AI', '编程助手', '提示词']):
+            if any(keyword in stripped for keyword in ['Product Overview', 'Technical Solution', 'Development Plan', 'Deployment Plan', 'Promotion Strategy', 'AI', 'Programming assistant', 'Prompt']):
                 enhanced_lines.append(f"\n## 🎯 {stripped}\n")
                 continue
         
@@ -1876,7 +1876,7 @@ def enhance_markdown_structure(content: str) -> str:
                 continue
                 
         # 增强功能列表
-        if stripped.startswith('主要功能') or stripped.startswith('目标用户'):
+        if stripped.startswith('主要功能') or stripped.startswith('Target Users'):
             enhanced_lines.append(f"\n#### 🔹 {stripped}\n")
             continue
             
@@ -1885,16 +1885,16 @@ def enhance_markdown_structure(content: str) -> str:
             enhanced_lines.append(f"\n#### 🛠️ {stripped}\n")
             continue
             
-        # 增强阶段标题
-        if '阶段' in stripped and '：' in stripped:
-            if '第' in stripped and '阶段' in stripped:
+        # 增强标题
+        if '' in stripped and '：' in stripped:
+            if 'Phase ' in stripped and '' in stripped:
                 try:
-                    # 更健壮的阶段号提取逻辑
-                    parts = stripped.split('第')
+                    # 更健壮的号提取逻辑
+                    parts = stripped.split('Phase ')
                     if len(parts) > 1:
-                        phase_part = parts[1].split('阶段')[0].strip()
+                        phase_part = parts[1].split('')[0].strip()
                         phase_name = stripped.split('：')[1].strip() if '：' in stripped else ''
-                        enhanced_lines.append(f"\n#### 🚀 第{phase_part}阶段：{phase_name}\n")
+                        enhanced_lines.append(f"\n#### 🚀 Phase {phase_part}：{phase_name}\n")
                     else:
                         enhanced_lines.append(f"\n#### 🚀 {stripped}\n")
                 except:
@@ -2299,7 +2299,7 @@ custom_css = """
     margin: 2rem 0;
 }
 
-/* 编程提示词专用样式 */
+/* Programming Prompts专用样式 */
 .prompts-highlight {
     background: linear-gradient(135deg, #f0f8ff 0%, #e6f3ff 100%);
     border: 2px solid #4299e1;
@@ -2348,7 +2348,7 @@ custom_css = """
 }
 
 .prompt-code-block pre:before {
-    content: "📋 点击复制此提示词";
+    content: "📋 Click复制此Prompt";
     position: absolute;
     top: -0.5rem;
     right: 1rem;
@@ -2370,7 +2370,7 @@ custom_css = """
     border: none !important;
 }
 
-/* 提示词高亮关键词 */
+/* Prompt高亮关键词 */
 .prompt-code-block code .keyword {
     color: #81e6d9 !important;
     font-weight: 600;
@@ -2630,7 +2630,7 @@ custom_css = """
     border-color: #60a5fa;
 }
 
-/* 图表错误处理 */
+/* 图表Error处理 */
 .mermaid-error {
     background: #fef2f2;
     border: 2px solid #f87171;
@@ -2851,7 +2851,7 @@ custom_css = """
     box-shadow: 0 2px 8px rgba(159, 122, 234, 0.3) !important;
 }
 
-/* Fix accordion height issue - Agent应用架构说明折叠问题 */
+/* Fix accordion height issue - AgentApply架构说明折叠问题 */
 .gradio-accordion {
     transition: all 0.3s ease !important;
     overflow: hidden !important;
@@ -2882,7 +2882,7 @@ details.gr-accordion:not([open]) {
     min-height: 50px !important;
 }
 
-/* 确保折叠后页面恢复正常大小 */
+/* 确保折叠后页面Restore正常大小 */
 .gr-block.gr-box {
     transition: height 0.3s ease !important;
     height: auto !important;
@@ -2897,9 +2897,9 @@ details.gr-accordion:not([open]) {
     color: #E2E8F0;
 }
 
-/* 重要：大幅改善dark模式下的文字对比度 */
+/* 重要：大幅改善dark模式下的文字Compare度 */
 
-/* 主要内容区域 - AI生成内容显示区 */
+/* 主要内容区域 - AIGenerate内容显示区 */
 .dark #plan_result {
     color: #F7FAFC !important;
     background: #2D3748 !important;
@@ -2965,7 +2965,7 @@ details.gr-accordion:not([open]) {
     color: #FC8181 !important;
 }
 
-/* 重点优化：AI编程助手使用说明区域 */
+/* 重点优化：AIProgramming assistantUser Guide区域 */
 .dark #ai_helper_instructions {
     color: #F7FAFC !important;
     background: rgba(45, 55, 72, 0.8) !important;
@@ -2983,7 +2983,7 @@ details.gr-accordion:not([open]) {
     color: #FFFFFF !important;
 }
 
-/* 生成内容的markdown渲染 - 主要问题区域 */
+/* Generate内容的markdown渲染 - 主要问题区域 */
 .dark #plan_result {
     color: #FFFFFF !important;
     background: #1A202C !important;
@@ -3024,12 +3024,12 @@ details.gr-accordion:not([open]) {
     background: #1A365D !important;
 }
 
-/* 确保所有文字内容都是白色 */
+/* Ensure all text content is white */
 .dark #plan_result * {
     color: #FFFFFF !important;
 }
 
-/* 特殊元素保持样式 */
+/* Special elements maintain styling */
 .dark #plan_result code {
     color: #81E6D9 !important;
     background: #1A202C !important;
@@ -3046,7 +3046,7 @@ details.gr-accordion:not([open]) {
     border-left-color: #63B3ED !important;
 }
 
-/* 确保生成报告在dark模式下清晰可见 */
+/* Ensure generated report is clearly visible in dark mode */
 .dark .plan-header {
     background: linear-gradient(135deg, #4A5568 0%, #2D3748 100%) !important;
     color: #FFFFFF !important;
@@ -3057,7 +3057,7 @@ details.gr-accordion:not([open]) {
     color: #FFFFFF !important;
 }
 
-/* 提示词容器在dark模式下的优化 */
+/* Optimization for prompt container in dark mode */
 .dark .prompts-highlight {
     background: linear-gradient(135deg, #2D3748 0%, #4A5568 100%) !important;
     border: 2px solid #63B3ED !important;
@@ -3070,7 +3070,7 @@ details.gr-accordion:not([open]) {
     border-left: 4px solid #63B3ED !important;
 }
 
-/* 确保所有文字内容在dark模式下都清晰可见 */
+/* Ensure all text content is clearly visible in dark mode */
 .dark textarea,
 .dark input {
     color: #F7FAFC !important;
@@ -3081,7 +3081,7 @@ details.gr-accordion:not([open]) {
     color: #F7FAFC !important;
 }
 
-/* 特别针对提示文字的优化 */
+/* Special optimization for tip text */
 .dark .tips-box {
     background: #2D3748 !important;
     color: #F7FAFC !important;
@@ -3095,18 +3095,18 @@ details.gr-accordion:not([open]) {
     color: #F7FAFC !important;
 }
 
-/* 按钮在dark模式下的优化 */
+/* Button optimization in dark mode */
 .dark .copy-btn {
     color: #FFFFFF !important;
 }
 
-/* 确保Agent应用说明在dark模式下清晰 */
+/* Ensure agent application instructions are clear in dark mode */
 .dark .gr-accordion {
     color: #F7FAFC !important;
     background: #2D3748 !important;
 }
 
-/* 修复具体的文字对比度问题 */
+/* 修复具体的文字Compare度问题 */
 .dark #input_idea_title {
     color: #FFFFFF !important;
 }
@@ -3178,7 +3178,7 @@ details.gr-accordion:not([open]) {
     box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3) !important;
 }
 
-/* 分段编辑器样式 */
+/* Section Editor styles */
 .plan-editor-container {
     background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
     border: 2px solid #cbd5e0;
@@ -3329,7 +3329,7 @@ details.gr-accordion:not([open]) {
     background: linear-gradient(45deg, #f5576c, #e53e3e) !important;
 }
 
-/* 编辑历史样式 */
+/* Edit History样式 */
 .edit-history {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
@@ -3501,7 +3501,7 @@ with gr.Blocks(
     <div class="header-gradient">
         <h1>🚀 VibeDoc - AI-Powered Development Plan Generator</h1>
         <p style="font-size: 18px; margin: 15px 0; opacity: 0.95;">
-            🤖 Transform your ideas into comprehensive development plans in 60-180 seconds
+            🤖 Transform your ideas into comprehensive development plans in 60-180 s
         </p>
         <p style="opacity: 0.85;">
             ✨ AI-Driven Planning | � Visual Diagrams | 🎯 Professional Output | � Multi-format Export
@@ -3619,17 +3619,17 @@ with gr.Blocks(
                 mermaid.init(undefined, document.querySelectorAll('.mermaid:not([data-processed="true"])'));
                 
             } catch (error) {
-                console.warn('Mermaid渲染警告:', error);
-                // 如果渲染失败，显示错误信息
+                console.warn('Mermaid渲染Warning:', error);
+                // 如果渲染Failed，Display Error信息
                 document.querySelectorAll('.mermaid-render').forEach(element => {
                     if (!element.classList.contains('rendered')) {
-                        element.innerHTML = '<div class="mermaid-error">图表渲染中，请稍候...</div>';
+                        element.innerHTML = '<div class="mermaid-error">图表渲染中，Please wait...</div>';
                     }
                 });
             }
         }
         
-        // 页面加载完成后初始化
+        // 页面加载Completed后初始化
         document.addEventListener('DOMContentLoaded', function() {
             setTimeout(renderMermaidCharts, 1000);
         });
@@ -3664,7 +3664,7 @@ with gr.Blocks(
         // 启动内容观察器
         observeContentChanges();
         
-        // 单独复制提示词功能
+        // 单独复制Prompt功能
         function copyIndividualPrompt(promptId, promptContent) {
             // 解码HTML实体
             const decodedContent = promptContent.replace(/\\n/g, '\n').replace(/\\'/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -3673,7 +3673,7 @@ with gr.Blocks(
                 navigator.clipboard.writeText(decodedContent).then(() => {
                     showCopySuccess(promptId);
                 }).catch(err => {
-                    console.error('复制失败:', err);
+                    console.error('Copy failed:', err);
                     fallbackCopy(decodedContent);
                 });
             } else {
@@ -3681,7 +3681,7 @@ with gr.Blocks(
             }
         }
         
-        // 编辑提示词功能
+        // EditPrompt功能
         function editIndividualPrompt(promptId, promptContent) {
             // 解码HTML实体
             const decodedContent = promptContent.replace(/\\n/g, '\n').replace(/\\'/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -3689,7 +3689,7 @@ with gr.Blocks(
             // 检测当前主题
             const isDark = document.documentElement.classList.contains('dark');
             
-            // 创建编辑对话框
+            // 创建Edit对话框
             const editDialog = document.createElement('div');
             editDialog.style.cssText = `
                 position: fixed;
@@ -3715,7 +3715,7 @@ with gr.Blocks(
                     overflow-y: auto;
                     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
                 ">
-                    <h3 style="margin-bottom: 1rem; color: ${isDark ? '#f7fafc' : '#2d3748'};">✏️ 编辑提示词</h3>
+                    <h3 style="margin-bottom: 1rem; color: ${isDark ? '#f7fafc' : '#2d3748'};">✏️ EditPrompt</h3>
                     <textarea
                         id="prompt-editor-${promptId}"
                         style="
@@ -3731,7 +3731,7 @@ with gr.Blocks(
                             background: ${isDark ? '#1a202c' : 'white'};
                             color: ${isDark ? '#f7fafc' : '#2d3748'};
                         "
-                        placeholder="在此编辑您的提示词..."
+                        placeholder="在此Edit您的Prompt..."
                     >${decodedContent}</textarea>
                     <div style="margin-top: 1rem; display: flex; gap: 1rem; justify-content: flex-end;">
                         <button
@@ -3745,7 +3745,7 @@ with gr.Blocks(
                                 cursor: pointer;
                                 transition: all 0.2s ease;
                             "
-                        >取消</button>
+                        >Cancel</button>
                         <button
                             id="save-edit-${promptId}"
                             style="
@@ -3757,7 +3757,7 @@ with gr.Blocks(
                                 cursor: pointer;
                                 transition: all 0.2s ease;
                             "
-                        >保存并复制</button>
+                        >Save并复制</button>
                     </div>
                 </div>
             `;
@@ -3772,13 +3772,13 @@ with gr.Blocks(
             document.getElementById(`save-edit-${promptId}`).addEventListener('click', () => {
                 const editedContent = document.getElementById(`prompt-editor-${promptId}`).value;
                 
-                // 复制编辑后的内容
+                // 复制Edit后的内容
                 if (navigator.clipboard && window.isSecureContext) {
                     navigator.clipboard.writeText(editedContent).then(() => {
                         showCopySuccess(promptId);
                         document.body.removeChild(editDialog);
                     }).catch(err => {
-                        console.error('复制失败:', err);
+                        console.error('Copy failed:', err);
                         fallbackCopy(editedContent);
                         document.body.removeChild(editDialog);
                     });
@@ -3788,7 +3788,7 @@ with gr.Blocks(
                 }
             });
             
-            // ESC键关闭
+            // Close with ESC key
             const escapeHandler = (e) => {
                 if (e.key === 'Escape') {
                     document.body.removeChild(editDialog);
@@ -3797,7 +3797,7 @@ with gr.Blocks(
             };
             document.addEventListener('keydown', escapeHandler);
             
-            // 点击外部关闭
+            // Click outside to close
             editDialog.addEventListener('click', (e) => {
                 if (e.target === editDialog) {
                     document.body.removeChild(editDialog);
@@ -3814,14 +3814,14 @@ with gr.Blocks(
             textArea.select();
             try {
                 document.execCommand('copy');
-                alert('✅ 提示词已复制到剪贴板！');
+                alert('✅ PromptAlready复制到剪贴板！');
             } catch (err) {
-                alert('❌ 复制失败，请手动选择文本复制');
+                alert('❌ Copy failed, please manually select and copy text');
             }
             document.body.removeChild(textArea);
         }
         
-        // 显示复制成功提示
+        // 显示复制Success Message
         function showCopySuccess(promptId) {
             const successMsg = document.getElementById('copy-success-' + promptId);
             if (successMsg) {
@@ -3832,7 +3832,7 @@ with gr.Blocks(
             }
         }
         
-        // 绑定复制和编辑按钮事件
+        // 绑定复制和Edit按钮事件
         function bindCopyButtons() {
             document.querySelectorAll('.individual-copy-btn').forEach(button => {
                 button.addEventListener('click', function() {
@@ -3851,7 +3851,7 @@ with gr.Blocks(
             });
         }
         
-        // 页面加载完成后初始化
+        // 页面加载Completed后初始化
         document.addEventListener('DOMContentLoaded', function() {
             updateMermaidTheme();
             bindCopyButtons();
@@ -3892,26 +3892,26 @@ with gr.Blocks(
     
     with gr.Row():
         with gr.Column(scale=2, elem_classes="content-card"):
-            gr.Markdown("## 💡 输入您的产品创意", elem_id="input_idea_title")
+            gr.Markdown("## 💡 Enter your product idea", elem_id="input_idea_title")
             
             idea_input = gr.Textbox(
-                label="产品创意描述",
-                placeholder="例如：我想做一个帮助程序员管理代码片段的工具，支持多语言语法高亮，可以按标签分类，还能分享给团队成员...",
+                label="Product Idea Description",
+                placeholder="Example: I want to create a tool to help programmers manage code snippets, with multi-language syntax highlighting, tag-based categorization, and sharing with team members...",
                 lines=5,
                 max_lines=10,
                 show_label=False
             )
             
-            # 优化按钮和结果显示
+            # Optimization button and result display
             with gr.Row():
                 optimize_btn = gr.Button(
-                    "✨ 优化创意描述",
+                    "✨ Optimize Idea Description",
                     variant="secondary",
                     size="sm",
                     elem_classes="optimize-btn"
                 )
                 reset_btn = gr.Button(
-                    "🔄 重置",
+                    "🔄 Reset",
                     variant="secondary", 
                     size="sm",
                     elem_classes="reset-btn"
@@ -3923,14 +3923,14 @@ with gr.Blocks(
             )
             
             reference_url_input = gr.Textbox(
-                label="参考链接 (可选)",
-                placeholder="输入任何网页链接（如博客、新闻、文档）作为参考...",
+                label="Reference Link (Optional)",
+                placeholder="Enter any webpage link (such as blog, news, documentation) as reference...",
                 lines=1,
                 show_label=True
             )
             
             generate_btn = gr.Button(
-                "🤖 AI生成开发计划 + 编程提示词",
+                "🤖 AI-Generated Development Plan + Programming Prompts",
                 variant="primary",
                 size="lg",
                 elem_classes="generate-btn"
@@ -3939,114 +3939,114 @@ with gr.Blocks(
         with gr.Column(scale=1):
             gr.HTML("""
             <div class="tips-box">
-                <h4 style="color: #e53e3e;">💡 简单三步</h4>
+                <h4 style="color: #e53e3e;">💡 Three Simple Steps</h4>
                 <div style="font-size: 16px; font-weight: 600; text-align: center; margin: 20px 0;">
-                    <span style="color: #e53e3e;">创意描述</span> → 
-                    <span style="color: #38a169;">智能分析</span> → 
-                    <span style="color: #3182ce;">完整方案</span>
+                    <span style="color: #e53e3e;">Idea Description</span> → 
+                    <span style="color: #38a169;">Intelligent Analysis</span> → 
+                    <span style="color: #3182ce;">Complete Solution</span>
                 </div>
-                <h4 style="color: #38a169;">🎯 核心功能</h4>
+                <h4 style="color: #38a169;">🎯 Core Functions</h4>
                 <ul>
-                    <li><span style="color: #e53e3e;">📋</span> 完整开发计划</li>
-                    <li><span style="color: #3182ce;">🤖</span> AI编程提示词</li>
-                    <li><span style="color: #38a169;">�</span> 可视化图表</li>
-                    <li><span style="color: #d69e2e;">🔗</span> MCP服务增强</li>
+                    <li><span style="color: #e53e3e;">📋</span> Complete Development Plan</li>
+                    <li><span style="color: #3182ce;">🤖</span> AI Coding Prompts</li>
+                    <li><span style="color: #38a169;">�</span> Visual Charts</li>
+                    <li><span style="color: #d69e2e;">🔗</span> MCP Service Enhancement</li>
                 </ul>
-                <h4 style="color: #3182ce;">⏱️ 生成时间</h4>
+                <h4 style="color: #3182ce;">⏱️ Generation Time</h4>
                 <ul>
-                    <li><span style="color: #e53e3e;">✨</span> 创意优化：20秒</li>
-                    <li><span style="color: #38a169;">📝</span> 方案生成：150-200秒</li>
-                    <li><span style="color: #d69e2e;">⚡</span> 一键复制下载</li>
+                    <li><span style="color: #e53e3e;">✨</span> Idea Optimization: 20s</li>
+                    <li><span style="color: #38a169;">📝</span> Solution Generation: 150-200s</li>
+                    <li><span style="color: #d69e2e;">⚡</span> One-Click Copy & Download</li>
                 </ul>
             </div>
             """)
     
-    # 结果显示区域
+    # Result display area
     with gr.Column(elem_classes="result-container"):
         plan_output = gr.Markdown(
             value="""
 <div style="text-align: center; padding: 2rem; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-radius: 1rem; border: 2px dashed #cbd5e0;">
     <div style="font-size: 3rem; margin-bottom: 1rem;">🤖</div>
-    <h3 style="color: #2b6cb0; margin-bottom: 1rem; font-weight: bold;">智能开发计划生成</h3>
+    <h3 style="color: #2b6cb0; margin-bottom: 1rem; font-weight: bold;">Intelligent Development Plan Generation</h3>
     <p style="color: #4a5568; font-size: 1.1rem; margin-bottom: 1.5rem;">
-        💭 <strong style="color: #e53e3e;">输入创意，获得完整开发方案</strong>
+        💭 <strong style="color: #e53e3e;">Enter your idea, get a complete development solution</strong>
     </p>
     <div style="background: linear-gradient(90deg, #edf2f7 0%, #e6fffa 100%); padding: 1rem; border-radius: 0.5rem; margin: 1rem 0; border-left: 4px solid #38b2ac;">
         <p style="color: #2c7a7b; margin: 0; font-weight: 600;">
-            🎯 <span style="color: #e53e3e;">技术方案</span> • <span style="color: #38a169;">开发计划</span> • <span style="color: #3182ce;">编程提示词</span>
+            🎯 <span style="color: #e53e3e;">Technical Solution</span> • <span style="color: #38a169;">Development Plan</span> • <span style="color: #3182ce;">Programming Prompts</span>
         </p>
     </div>
     <p style="color: #a0aec0; font-size: 0.9rem;">
-        点击 <span style="color: #e53e3e; font-weight: bold;">"🤖 AI生成开发计划"</span> 按钮开始
+        Click <span style="color: #e53e3e; font-weight: bold;">"🤖 AIGenerate Development Plan"</span> button to start
     </p>
 </div>
             """,
             elem_id="plan_result",
-            label="AI生成的开发计划"
+            label="AI-Generated Development Plan"
         )
         
-        # 处理过程说明区域
+        # Processing explanation area
         process_explanation = gr.Markdown(
             visible=False,
             elem_classes="process-explanation"
         )
         
-        # 切换按钮
+        # Toggle buttons
         with gr.Row():
             show_explanation_btn = gr.Button(
-                "🔍 查看AI生成过程详情",
+                "🔍 View AI Generation Process Details",
                 variant="secondary",
                 size="sm",
                 elem_classes="explanation-btn",
                 visible=False
             )
             hide_explanation_btn = gr.Button(
-                "📝 返回开发计划",
+                "📝 返回Development Plan",
                 variant="secondary",
                 size="sm",
                 elem_classes="explanation-btn",
                 visible=False
             )
         
-        # 隐藏的组件用于复制和下载
+        # Hidden components for copy and download
         prompts_for_copy = gr.Textbox(visible=False)
         download_file = gr.File(
-            label="📁 下载开发计划文档", 
+            label="📁 DownloadDevelopment Plan文档", 
             visible=False,
             interactive=False,
             show_label=True
         )
         
-        # 添加复制和下载按钮
+        # Add copy and download buttons
         with gr.Row():
             copy_plan_btn = gr.Button(
-                "📋 复制开发计划",
+                "📋 复制Development Plan",
                 variant="secondary",
                 size="sm",
                 elem_classes="copy-btn"
             )
             copy_prompts_btn = gr.Button(
-                "🤖 复制编程提示词",
+                "🤖 复制Programming Prompts",
                 variant="secondary", 
                 size="sm",
                 elem_classes="copy-btn"
             )
             
-        # 下载提示信息
+        # Download tip information
         download_info = gr.HTML(
             value="",
             visible=False,
             elem_id="download_info"
         )
             
-        # 使用提示
+        # Usage tip
         gr.HTML("""
         <div style="padding: 10px; background: #e3f2fd; border-radius: 8px; text-align: center; color: #1565c0;" id="usage_tips">
-            💡 点击上方按钮复制内容，或下载保存为文件
+            💡 Click上方按钮复制内容，或DownloadSave为文件
         </div>
         """)
         
-    # 示例区域 - 展示多样化的应用场景
+    # Example area - showcase diverse application scenarios
     gr.Markdown("## 🎯 Example Use Cases", elem_id="quick_start_container")
     gr.Examples(
         examples=[
@@ -4081,12 +4081,12 @@ with gr.Blocks(
         elem_id="enhanced_examples"
     )
     
-    # 使用说明 - 功能介绍
+    # User Guide - Feature Introduction
     gr.HTML("""
     <div class="prompts-section" id="ai_helper_instructions">
         <h3>🚀 How It Works - Intelligent Development Planning</h3>
         
-        <!-- 核心功能 -->
+        <!-- Core Functions -->
         <div style="text-align: center; padding: 20px; background: linear-gradient(135deg, #e8f5e8 0%, #f0fff4 100%); border-radius: 15px; border: 3px solid #28a745; margin: 15px 0;">
             <span style="font-size: 36px;">🧠</span><br>
             <strong style="font-size: 18px; color: #155724;">AI-Powered Analysis</strong><br>
@@ -4095,7 +4095,7 @@ with gr.Blocks(
             </small>
         </div>
         
-        <!-- 可视化支持 -->
+        <!-- Visual Support -->
         <div style="text-align: center; padding: 15px; background: linear-gradient(135deg, #e3f2fd 0%, #f0f8ff 100%); border-radius: 12px; border: 2px solid #2196f3; margin: 15px 0;">
             <span style="font-size: 30px;">�</span><br>
             <strong style="font-size: 16px; color: #1976d2;">Visual Diagrams</strong><br>
@@ -4104,7 +4104,7 @@ with gr.Blocks(
             </small>
         </div>
         
-        <!-- 处理流程说明 -->
+        <!-- Processing Pipeline -->
         <div style="background: linear-gradient(135deg, #fff3e0 0%, #fffaf0 100%); padding: 15px; border-radius: 10px; margin: 15px 0; border-left: 4px solid #ff9800;">
             <strong style="color: #f57c00;">⚡ Processing Pipeline:</strong>
             <ol style="margin: 10px 0; padding-left: 20px; font-size: 14px;">
@@ -4116,11 +4116,11 @@ with gr.Blocks(
             </ol>
         </div>
         
-        <!-- 核心优势 -->
+        <!-- Core Advantages -->
         <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; margin: 15px 0; border-left: 4px solid #6c757d;">
             <strong style="color: #495057;">🎯 Key Advantages:</strong>
             <ul style="margin: 10px 0; padding-left: 20px; font-size: 14px;">
-                <li><strong>Speed</strong> → 60-180 seconds generation time</li>
+                <li><strong>Speed</strong> → 60-180 s generation time</li>
                 <li><strong>Quality</strong> → Professional industry-standard output</li>
                 <li><strong>Flexibility</strong> → Multiple export formats</li>
                 <li><strong>Integration</strong> → Works with all AI coding assistants</li>
@@ -4148,21 +4148,21 @@ with gr.Blocks(
     </div>
     """)
     
-    # 绑定事件
+    # Bind events
     def show_download_info():
         return gr.update(
             value="""
             <div style="padding: 10px; background: #e8f5e8; border-radius: 8px; text-align: center; margin: 10px 0; color: #2d5a2d;" id="download_success_info">
-                ✅ <strong style="color: #1a5a1a;">文档已生成！</strong> 您现在可以：
-                <br>• 📋 <span style="color: #2d5a2d;">复制开发计划或编程提示词</span>
-                <br>• 📁 <span style="color: #2d5a2d;">点击下方下载按钮保存文档</span>
-                <br>• 🔄 <span style="color: #2d5a2d;">调整创意重新生成</span>
+                ✅ <strong style="color: #1a5a1a;">Document has been generated!</strong> You can now:
+                <br>• 📋 <span style="color: #2d5a2d;">Copy Development Plan or Programming Prompts</span>
+                <br>• 📁 <span style="color: #2d5a2d;">Click the download button below to save the document</span>
+                <br>• 🔄 <span style="color: #2d5a2d;">Adjust the idea and regenerate</span>
             </div>
             """,
             visible=True
         )
     
-    # 优化按钮事件
+    # Optimization button event
     optimize_btn.click(
         fn=optimize_user_idea,
         inputs=[idea_input],
@@ -4172,13 +4172,13 @@ with gr.Blocks(
         outputs=[optimization_result]
     )
     
-    # 重置按钮事件
+    # Reset button event
     reset_btn.click(
         fn=lambda: ("", gr.update(visible=False)),
         outputs=[idea_input, optimization_result]
     )
     
-    # 处理过程说明按钮事件
+    # Processing explanation button event
     show_explanation_btn.click(
         fn=show_explanation,
         outputs=[plan_output, process_explanation, hide_explanation_btn]
@@ -4205,7 +4205,7 @@ with gr.Blocks(
         outputs=[download_info]
     )
     
-    # 复制按钮事件（使用JavaScript实现）
+    # Copy button events (implemented using JavaScript)
     copy_plan_btn.click(
         fn=None,
         inputs=[plan_output],
@@ -4213,10 +4213,10 @@ with gr.Blocks(
         js="""(plan_content) => {
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText(plan_content).then(() => {
-                    alert('✅ 开发计划已复制到剪贴板！');
+                    alert('✅ Development Plan copied to clipboard!');
                 }).catch(err => {
-                    console.error('复制失败:', err);
-                    alert('❌ 复制失败，请手动选择文本复制');
+                    console.error('Copy failed:', err);
+                    alert('❌ Copy failed, please manually select and copy text');
                 });
             } else {
                 // 降级方案
@@ -4226,9 +4226,9 @@ with gr.Blocks(
                 textArea.select();
                 try {
                     document.execCommand('copy');
-                    alert('✅ 开发计划已复制到剪贴板！');
+                    alert('✅ Development Plan copied to clipboard!');
                 } catch (err) {
-                    alert('❌ 复制失败，请手动选择文本复制');
+                    alert('❌ Copy failed, please manually select and copy text');
                 }
                 document.body.removeChild(textArea);
             }
@@ -4242,10 +4242,10 @@ with gr.Blocks(
         js="""(prompts_content) => {
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText(prompts_content).then(() => {
-                    alert('✅ 编程提示词已复制到剪贴板！');
+                    alert('✅ Programming Prompts copied to clipboard!');
                 }).catch(err => {
-                    console.error('复制失败:', err);
-                    alert('❌ 复制失败，请手动选择文本复制');
+                    console.error('Copy failed:', err);
+                    alert('❌ Copy failed, please manually select and copy text');
                 });
             } else {
                 // 降级方案
@@ -4255,23 +4255,23 @@ with gr.Blocks(
                 textArea.select();
                 try {
                     document.execCommand('copy');
-                    alert('✅ 编程提示词已复制到剪贴板！');
+                    alert('✅ Programming Prompts copied to clipboard!');
                 } catch (err) {
-                    alert('❌ 复制失败，请手动选择文本复制');
+                    alert('❌ Copy failed, please manually select and copy text');
                 }
                 document.body.removeChild(textArea);
             }
         }"""
     )
 
-# 启动应用 - 开源版本
+# Launch application - Open source version
 if __name__ == "__main__":
     logger.info("🚀 Starting VibeDoc Application")
     logger.info(f"🌍 Environment: {config.environment}")
     logger.info(f"� Version: 2.0.0 - Open Source Edition")
     logger.info(f"�🔧 External Services: {[s.name for s in config.get_enabled_mcp_services()]}")
     
-    # 尝试多个端口以避免冲突
+    # Try multiple ports to avoid conflicts
     ports_to_try = [7860, 7861, 7862, 7863, 7864]
     launched = False
     
@@ -4281,7 +4281,7 @@ if __name__ == "__main__":
             demo.launch(
                 server_name="0.0.0.0",
                 server_port=port,
-                share=False,  # 开源版本默认不分享
+                share=False,  # Open source version does not share by default
                 show_error=config.debug,
                 prevent_thread_lock=False
             )

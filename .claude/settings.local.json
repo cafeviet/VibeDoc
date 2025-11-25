@@ -34,7 +34,11 @@
       "Bash(git commit -m \"Restore plan_editor.py - critical feature module\n\n- Recover plan_editor.py from previous commit\n- Fix app.py import to include plan_editor\n- Restore editing functionality\n- All features now working correctly\n\n🤖 Generated with Claude Code (https://claude.ai/code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\")",
       "Bash(git add README.md README.zh.md)",
       "Bash(git commit -am \"Add online demo links to both READMEs\n\n- Add prominent online demo link at the top of both READMEs\n- Create dedicated ''Online Demo (Recommended)'' section in Quick Start\n- Include step-by-step usage guide for online demo\n- Reorganize Quick Start with Online Demo and Local Installation sections\n- Make online experience more discoverable for users\n\n🤖 Generated with Claude Code (https://claude.ai/code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\")",
-      "Bash(echo \"✅ 在线体验链接已添加到两个README文件：\n\n📍 添加位置：\n1. 顶部导航栏 - 🌐 Online Demo / 在线体验（最显眼位置）\n2. Quick Start章节 - 专门的''在线体验''小节（推荐方式）\n\n🔗 在线体验链接：\nhttps://modelscope.cn/studios/JasonRobert/Vibedocs\n\n📁 修改文件：\n- README.md (英文版)\n- README.zh.md (中文版)\n\n✨ 优化内容：\n- 在顶部链接栏第一位添加在线体验入口\n- 在快速开始章节突出展示在线体验（推荐）\n- 添加使用步骤说明\n- 重新组织为：在线体验 + 本地部署两个选项\")"
+      "Bash(echo \"✅ 在线体验链接已添加到两个README文件：\n\n📍 添加位置：\n1. 顶部导航栏 - 🌐 Online Demo / 在线体验（最显眼位置）\n2. Quick Start章节 - 专门的''在线体验''小节（推荐方式）\n\n🔗 在线体验链接：\nhttps://modelscope.cn/studios/JasonRobert/Vibedocs\n\n📁 修改文件：\n- README.md (英文版)\n- README.zh.md (中文版)\n\n✨ 优化内容：\n- 在顶部链接栏第一位添加在线体验入口\n- 在快速开始章节突出展示在线体验（推荐）\n- 添加使用步骤说明\n- 重新组织为：在线体验 + 本地部署两个选项\")",
+      "Bash(test:*)",
+      "Bash(python translate_to_english.py:*)",
+      "Bash(cat:*)",
+      "Bash(python:*)"
     ],
     "deny": [],
     "ask": []
